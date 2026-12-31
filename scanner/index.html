@@ -333,6 +333,10 @@
         <button class="btn small" id="resetBtn" type="button"></button>
       </div>
       <p class="editor-tip" data-i18n="editorTip">自动框选会找纸张轮廓，背景杂乱或纸张与桌面颜色接近时可能不准，手动拖圆点即可。</p>
+      <div class="toolbar hidden" id="idCardAdjustBar">
+        <button class="btn primary" id="idCardConfirmBtn" type="button"></button>
+        <button class="btn" id="idCardCancelBtn" type="button" data-i18n="cancel">取消</button>
+      </div>
     </section>
 
     <!-- filter + result -->
@@ -567,7 +571,7 @@ var STRINGS = {
     idCard:'证件模式', idCardDocName:'证件 {date}',
     idCardFrontHint:'证件横放，拍正面，放进横框里', idCardBackHint:'证件横放，再拍背面',
     idCardFrontDone:'正面好了，再拍背面', idCardDone:'证件正反面已拼成一页',
-    idCardCancelled:'已取消证件模式',
+    idCardCancelled:'已取消证件模式', idCardAdjustHint:'已自动拉正，拖四角可微调，预览实时矫正', idCardConfirmFront:'确认正面，拍背面', idCardConfirmBack:'确认背面，拼成一页',
     undo:'撤销', undone:'已撤销上一步',
     searchPlaceholder:'搜索文档名或识别出的文字', docsNoResults:'没有匹配的文档，换个关键词试试。',
     enhanceStrength:'增强强度',
@@ -639,7 +643,7 @@ var STRINGS = {
     idCard:'ID card', idCardDocName:'ID card {date}',
     idCardFrontHint:'Hold the ID sideways (landscape) and photograph the front, inside the frame', idCardBackHint:'Keep it sideways — now photograph the back',
     idCardFrontDone:'Front done — now the back', idCardDone:'Front and back combined on one page',
-    idCardCancelled:'ID card mode cancelled',
+    idCardCancelled:'ID card mode cancelled', idCardAdjustHint:'Auto-straightened — drag the corners to fine-tune, preview updates live', idCardConfirmFront:'Confirm front, shoot back', idCardConfirmBack:'Confirm back, combine',
     undo:'Undo', undone:'Undone',
     searchPlaceholder:'Search titles or recognized text', docsNoResults:'No matching documents — try another keyword.',
     enhanceStrength:'Enhancement strength',
@@ -711,7 +715,7 @@ var STRINGS = {
     idCard:'Documento de identidad', idCardDocName:'Documento {date}',
     idCardFrontHint:'Coloca el documento en horizontal y fotografía el anverso, dentro del marco', idCardBackHint:'En horizontal, ahora fotografía el reverso',
     idCardFrontDone:'Anverso listo; ahora el reverso', idCardDone:'Anverso y reverso unidos en una página',
-    idCardCancelled:'Modo documento cancelado',
+    idCardCancelled:'Modo documento cancelado', idCardAdjustHint:'Enderezado automático: arrastra las esquinas para ajustar, la vista previa se actualiza en vivo', idCardConfirmFront:'Confirmar anverso, fotografiar reverso', idCardConfirmBack:'Confirmar reverso y unir',
     undo:'Deshacer', undone:'Acción deshecha',
     searchPlaceholder:'Buscar por título o texto reconocido', docsNoResults:'Sin documentos coincidentes; prueba otra palabra.',
     enhanceStrength:'Intensidad de mejora',
@@ -818,6 +822,7 @@ var searchQuery = '';
 var undoStack = [];
 var idCardMode = false;
 var idCardFront = null;   /* {dataUrl,w,h} of rendered front side */
+var idCardAdjust = null;  /* page being corner-adjusted in ID mode */
 
 var $ = function(id){ return document.getElementById(id); };
 var toastTimer = null;
@@ -1049,12 +1054,17 @@ function homography(dst, src){
 }
 function dist(a,b){ var dx=a.x-b.x, dy=a.y-b.y; return Math.sqrt(dx*dx+dy*dy); }
 
-function warpPage(page, maxDim){
+function warpPage(page, maxDim, targetAspect){
   var src = sourcePixels(page);
   if (!src) return null;
   var quad = page.corners.map(function(c){ return {x:c.x*src.w, y:c.y*src.h}; });
   var outW = (dist(quad[0],quad[1]) + dist(quad[3],quad[2])) / 2;
   var outH = (dist(quad[0],quad[3]) + dist(quad[1],quad[2])) / 2;
+  if (targetAspect){ /* ID card: force landscape card ratio, preserve area (no stretch) */
+    var area = Math.max(1600, outW * outH);
+    outH = Math.sqrt(area / targetAspect);
+    outW = outH * targetAspect;
+  }
   var scale = Math.min(1, maxDim / Math.max(outW, outH));
   var W = Math.max(40, Math.round(outW * scale));
   var H = Math.max(40, Math.round(outH * scale));
@@ -1254,8 +1264,8 @@ function applyFilter(canvas, page){
   ctx.putImageData(img,0,0);
   return canvas;
 }
-function renderPageCanvas(page, maxDim){
-  var canvas = warpPage(page, maxDim);
+function renderPageCanvas(page, maxDim, targetAspect){
+  var canvas = warpPage(page, maxDim, targetAspect);
   if (!canvas) return null;
   return applyFilter(canvas, page);
 }
@@ -1727,60 +1737,90 @@ function startIdCard(){
 function handleIdCardFile(file){
   toast(t('importing', {n: 1}), 60000);
   fileToPage(file).then(function(page){
-    var canvas = renderPageCanvas(page, 1400);
-    if (!canvas) throw new Error('render');
-    var side = {dataUrl: canvas.toDataURL('image/jpeg', 0.92),
-                w: canvas.width, h: canvas.height};
-    canvas.width = canvas.height = 0;
-    if (!idCardFront){
-      idCardFront = side;
-      toast(t('idCardFrontDone'), 4000);
-      startCamera(false);
-      return;
-    }
-    var front = idCardFront;
-    idCardFront = null;
-    idCardMode = false;
-    return Promise.all([loadImage(front.dataUrl), loadImage(side.dataUrl)])
-      .then(function(imgs){
-        var W = 1500, H = 2121, M = 110;
-        var c = document.createElement('canvas');
-        c.width = W; c.height = H;
-        var ctx = c.getContext('2d');
-        ctx.fillStyle = '#fff'; ctx.fillRect(0,0,W,H);
-        [0,1].forEach(function(k){
-          var img = imgs[k];
-          var maxW = W - 2*M, maxH = H/2 - 2*M;
-          var sc = Math.min(maxW/img.naturalWidth, maxH/img.naturalHeight);
-          var w = img.naturalWidth*sc, h = img.naturalHeight*sc;
-          ctx.drawImage(img, (W-w)/2, k*(H/2) + (H/2-h)/2, w, h);
-        });
-        var d = new Date();
-        function pp(v){ return String(v).padStart(2,'0'); }
-        var nd = {id: uid(),
-                  name: t('idCardDocName', {date: d.getFullYear()+'-'+pp(d.getMonth()+1)+'-'+pp(d.getDate())}),
-                  createdAt: Date.now(), updatedAt: Date.now(), cover: null, pages: []};
-        var pg = {id: uid(), dataUrl: c.toDataURL('image/jpeg', 0.92),
-                  corners: [{x:.01,y:.01},{x:.99,y:.01},{x:.99,y:.99},{x:.01,y:.99}],
-                  filter: 'original', brightness: 0, contrast: 0, rotation: 0,
-                  order: 0, enhanceStrength: 100, ocrText: '', kind: 'idcard'};
-        c.width = c.height = 0;
-        docs.unshift(nd);
-        currentDocId = nd.id;
-        pages = nd.pages;
-        pages.push(pg);
-        selectedId = pg.id;
-        pendingNewDoc = false;
-        view = 'edit';
-        return ensureImage(pg).then(function(){
-          saveAll(); renderAll(); toast(t('idCardDone'));
-        });
-      });
+    /* fileToPage already ran full corner detection; show the editor so the
+       user can drag corners with live perspective-corrected preview. */
+    page.kind = 'idcard-side';
+    idCardAdjust = page;
+    pages = [page];
+    currentDocId = null;
+    selectedId = page.id;
+    view = 'edit';
+    renderAll();
+    toast(t('idCardAdjustHint'), 4000);
   }).catch(function(){
-    idCardMode = false; idCardFront = null; pendingNewDoc = false;
+    idCardMode = false; idCardFront = null; idCardAdjust = null; pendingNewDoc = false;
     toast(t('readFail'), 4500);
   });
 }
+function confirmIdCardSide(){
+  var page = idCardAdjust;
+  if (!page) return;
+  /* perspective warp to a landscape card rectangle (1.586:1) */
+  var canvas = renderPageCanvas(page, 1400, 1.586);
+  if (!canvas){ toast(t('readFail'), 4500); return; }
+  var side = {dataUrl: canvas.toDataURL('image/jpeg', 0.92),
+              w: canvas.width, h: canvas.height};
+  canvas.width = canvas.height = 0;
+  idCardAdjust = null;
+  if (!idCardFront){
+    idCardFront = side;
+    toast(t('idCardFrontDone'), 4000);
+    startCamera(false);
+    return;
+  }
+  var front = idCardFront;
+  idCardFront = null;
+  idCardMode = false;
+  Promise.all([loadImage(front.dataUrl), loadImage(side.dataUrl)])
+    .then(function(imgs){
+      var W = 1500, H = 2121, M = 110;
+      var c = document.createElement('canvas');
+      c.width = W; c.height = H;
+      var ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0,0,W,H);
+      [0,1].forEach(function(k){
+        var img = imgs[k];
+        var maxW = W - 2*M, maxH = H/2 - 2*M;
+        var sc = Math.min(maxW/img.naturalWidth, maxH/img.naturalHeight);
+        var w = img.naturalWidth*sc, h = img.naturalHeight*sc;
+        ctx.drawImage(img, (W-w)/2, k*(H/2) + (H/2-h)/2, w, h);
+      });
+      var d = new Date();
+      function pp(v){ return String(v).padStart(2,'0'); }
+      var nd = {id: uid(),
+                name: t('idCardDocName', {date: d.getFullYear()+'-'+pp(d.getMonth()+1)+'-'+pp(d.getDate())}),
+                createdAt: Date.now(), updatedAt: Date.now(), cover: null, pages: []};
+      var pg = {id: uid(), dataUrl: c.toDataURL('image/jpeg', 0.92),
+                corners: [{x:.01,y:.01},{x:.99,y:.01},{x:.99,y:.99},{x:.01,y:.99}],
+                filter: 'original', brightness: 0, contrast: 0, rotation: 0,
+                order: 0, enhanceStrength: 100, ocrText: '', kind: 'idcard'};
+      c.width = c.height = 0;
+      docs.unshift(nd);
+      currentDocId = nd.id;
+      pages = nd.pages;
+      pages.push(pg);
+      selectedId = pg.id;
+      pendingNewDoc = false;
+      view = 'edit';
+      return ensureImage(pg).then(function(){
+        saveAll(); renderAll(); toast(t('idCardDone'));
+      });
+    }).catch(function(){ toast(t('readFail'), 4500); });
+}
+function cancelIdCardAdjust(){
+  idCardMode = false; idCardFront = null; idCardAdjust = null;
+  pendingNewDoc = false; pages = []; currentDocId = null; view = 'new';
+  renderAll(); toast(t('idCardCancelled'));
+}
+function syncIdCardAdjustUI(){
+  var bar = $('idCardAdjustBar');
+  if (!bar) return;
+  bar.classList.toggle('hidden', !idCardAdjust);
+  if (idCardAdjust)
+    $('idCardConfirmBtn').textContent =
+      t(idCardFront ? 'idCardConfirmBack' : 'idCardConfirmFront');
+}
+
 
 /* ================= rendering ================= */
 function renderAll(){
@@ -1811,6 +1851,7 @@ function renderAll(){
   $('countText').innerHTML = t('countText', {total: pages.length, n: idx+1});
   $('editorTitle').textContent = t('editorTitle', {n: idx+1});
   renderEditor(page);
+  syncIdCardAdjustUI();
   syncFilterUI(page);
   renderResult(page);
   renderPages();
@@ -1869,6 +1910,7 @@ function startDrag(ev, page, i){
   var dragStart = JSON.stringify(page.corners);
   var stage = $('editorStage');
   var handle = handleEls[i];
+  var lastPreview = 0;
   try { handle.setPointerCapture(ev.pointerId); } catch(e){}
   function move(e){
     var rect = stage.getBoundingClientRect();
@@ -1877,6 +1919,8 @@ function startDrag(ev, page, i){
       y: clamp((e.clientY - rect.top) / rect.height, .005, .995)
     };
     updateQuad(page);
+    var now = Date.now();
+    if (now - lastPreview > 130){ lastPreview = now; renderResult(page, 640); }
   }
   function up(){
     if (JSON.stringify(page.corners) !== dragStart) pushUndoSnapshot(dragSnap);
@@ -1914,8 +1958,9 @@ function syncFilterUI(page){
   $('enhanceOut').textContent = es + '%';
   $('enhanceRange').disabled = page.filter !== 'enhance';
 }
-function renderResult(page){
-  var canvas = renderPageCanvas(page, 1100);
+function renderResult(page, maxDim){
+  var canvas = renderPageCanvas(page, maxDim || 1100,
+    page.kind === 'idcard-side' ? 1.586 : null);
   if (!canvas) return;
   var target = $('resultCanvas');
   target.width = canvas.width;
@@ -2702,7 +2747,7 @@ $('galleryBtn').addEventListener('click', function(){ $('galleryInput').click();
 $('emptyGalleryBtn').addEventListener('click', function(){ pendingNewDoc = true; $('galleryInput').click(); });
 $('cameraShootBtn').addEventListener('click', shootCamera);
 $('cameraCancelBtn').addEventListener('click', function(){
-  if (idCardMode){ idCardMode = false; idCardFront = null; toast(t('idCardCancelled')); }
+  if (idCardMode){ idCardMode = false; idCardFront = null; idCardAdjust = null; toast(t('idCardCancelled')); }
   pendingNewDoc = false; stopCamera();
 });
 $('cameraSystemBtn').addEventListener('click', function(){ stopCamera(); $('cameraInput').click(); });
@@ -2716,6 +2761,8 @@ $('exportBtn').addEventListener('click', function(){ exportPdf(true); });
 $('continueBtn').addEventListener('click', function(){ pendingNewDoc = false; startCamera(false); });
 $('appendGalleryBtn').addEventListener('click', function(){ pendingNewDoc = false; $('galleryInput').click(); });
 $('idCardBtn').addEventListener('click', startIdCard);
+$('idCardConfirmBtn').addEventListener('click', confirmIdCardSide);
+$('idCardCancelBtn').addEventListener('click', cancelIdCardAdjust);
 $('undoBtn').addEventListener('click', doUndo);
 document.addEventListener('keydown', function(e){
   if ((e.metaKey || e.ctrlKey) && (e.key === 'z' || e.key === 'Z') &&
