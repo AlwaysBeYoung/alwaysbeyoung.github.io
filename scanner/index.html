@@ -1733,6 +1733,11 @@ function renameDoc(d){
   if (!name) return;
   d.name = name;
   d.updatedAt = Date.now();
+  if (pdfCache && currentDoc() === d){
+    pdfCache.name = pdfFilename();
+    var dl = $('exportDownloadBtn');
+    if (dl && dl.getAttribute('href')) dl.setAttribute('download', pdfCache.name);
+  }
   persistDoc(d);
   renderAll();
   toast(t('docRenamed'));
@@ -1968,9 +1973,17 @@ function isIOS(){
 var pdfCache = null;        /* {sig, blob, url, name} */
 var pdfBuilding = null;     /* {sig, promise} */
 var pdfPrebuildTimer = null;
+/* Filename is NOT part of the cached blob: always derive it fresh from the
+   current document name at delivery time, so a rename takes effect instantly
+   on share/download/open without rebuilding the PDF. */
+function freshEntry(entry){
+  if (!entry) return entry;
+  if (entry.docId === currentDocId) entry.name = pdfFilename();
+  return entry;
+}
 function pagesSignature(){
   var d = currentDoc();
-  return (d ? d.id + '|' + (d.name || '') + '#' : '') + pages.map(function(p){
+  return (d ? d.id + '#' : '') + pages.map(function(p){
     return [p.id, p.rotation, p.filter, p.brightness, p.contrast,
             p.corners.map(function(c){ return c.x.toFixed(3)+','+c.y.toFixed(3); }).join(';')
            ].join('|');
@@ -2006,7 +2019,7 @@ function ensurePdf(onProgress){
   if (pdfCache && pdfCache.sig === sig) return Promise.resolve(pdfCache);
   if (pdfBuilding && pdfBuilding.sig === sig) return pdfBuilding.promise;
   var promise = buildPdfNow(onProgress).then(function(blob){
-    var entry = {sig:sig, blob:blob, url:URL.createObjectURL(blob), name:pdfFilename()};
+    var entry = {sig:sig, docId:currentDocId, blob:blob, url:URL.createObjectURL(blob), name:pdfFilename()};
     if (pdfCache && pdfCache.url !== entry.url){
       var old = pdfCache.url;
       setTimeout(function(){ URL.revokeObjectURL(old); }, 120000);
@@ -2042,6 +2055,7 @@ function showExportSheet(state, entry, errMsg){
     dlBtn.classList.add('disabled');
     dlBtn.removeAttribute('href');
   } else if (state === 'ready' && entry){
+    entry = freshEntry(entry);
     status.textContent = t('pdfReady', {n: pages.length, kb: Math.max(1, Math.round(entry.blob.size/1024))});
     shareBtn.disabled = openBtn.disabled = false;
     dlBtn.classList.remove('disabled');
@@ -2058,6 +2072,7 @@ function hideExportSheet(){ $('exportSheet').classList.add('hidden'); }
 
 /* Must be called synchronously from a tap handler for share/open to work on iOS. */
 function deliverPdf(entry, preferShare){
+  entry = freshEntry(entry);
   var file = null;
   try { file = new File([entry.blob], entry.name, {type:'application/pdf'}); } catch(e){}
   if (preferShare && file && navigator.canShare && navigator.canShare({files:[file]})){
@@ -2277,10 +2292,11 @@ $('exportBtn').addEventListener('click', function(){ exportPdf(true); });
 $('downloadBtn').addEventListener('click', function(){ exportPdf(false); });
 
 $('exportShareBtn').addEventListener('click', function(){
-  if (pdfCache) deliverPdf(pdfCache, true);
+  if (pdfCache && pdfCache.sig === pagesSignature()) deliverPdf(pdfCache, true);
+  else exportPdf(true);
 });
 $('exportOpenBtn').addEventListener('click', function(){
-  if (!pdfCache) return;
+  if (!pdfCache || pdfCache.sig !== pagesSignature()){ exportPdf(false); return; }
   var win = window.open(pdfCache.url, '_blank');
   if (win){ hideExportSheet(); toast(t('pdfOpened'), 4500); }
   else toast(t('popupBlockedShare'), 4500);
