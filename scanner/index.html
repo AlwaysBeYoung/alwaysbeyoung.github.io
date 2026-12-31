@@ -188,7 +188,7 @@
   .continue-row .btn{flex:1 1 auto;min-height:48px}
   .quality-row{display:flex;align-items:center;gap:10px;margin:0 0 14px;flex-wrap:wrap}
   .quality-row .qlabel{font-size:14px;color:var(--muted);font-weight:500}
-  .quality-seg{display:grid;grid-template-columns:1fr 1fr;background:var(--surface2);border-radius:11px;padding:3px;gap:2px;flex:1;min-width:190px}
+  .quality-seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--surface2);border-radius:11px;padding:3px;gap:2px;flex:1;min-width:190px}
   .quality-seg button{border-radius:8px;font-size:14px;padding:7px 4px;color:var(--muted);min-height:38px;font-weight:500}
   .quality-seg button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 4px rgba(60,50,30,.16);font-weight:600}
   .sheet .quality-row{margin:0 0 14px}
@@ -377,10 +377,19 @@
         <button class="btn" id="appendGalleryBtn" type="button"></button>
       </div>
       <div class="quality-row">
-        <span class="qlabel" data-i18n="pdfQuality">PDF 质量</span>
+        <span class="qlabel" data-i18n="exportFormat">导出格式</span>
         <div class="quality-seg" role="tablist">
-          <button type="button" data-quality="clear" data-i18n="qualityClear">清晰</button>
-          <button type="button" data-quality="small" data-i18n="qualitySmall">小体积</button>
+          <button type="button" data-format="pdf">PDF</button>
+          <button type="button" data-format="jpg">JPG</button>
+          <button type="button" data-format="png">PNG</button>
+        </div>
+      </div>
+      <div class="quality-row">
+        <span class="qlabel" data-i18n="exportPrecision">精度</span>
+        <div class="quality-seg" role="tablist">
+          <button type="button" data-precision="high" data-i18n="precisionHigh">高</button>
+          <button type="button" data-precision="medium" data-i18n="precisionMedium">中</button>
+          <button type="button" data-precision="low" data-i18n="precisionLow">低</button>
         </div>
       </div>
       <div class="pages-grid" id="pagesGrid"></div>
@@ -433,18 +442,27 @@
 
 <div class="sheet-backdrop hidden" id="exportSheet" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
   <div class="sheet">
-    <h2 id="exportTitle" data-i18n="exportTitle">导出 PDF</h2>
-    <p id="exportStatus" aria-live="polite" data-i18n="pdfBuilding">正在生成 PDF…</p>
+    <h2 id="exportTitle" data-i18n="exportTitle">导出</h2>
+    <p id="exportStatus" aria-live="polite" data-i18n="pdfBuilding">正在生成…</p>
     <div class="quality-row">
-      <span class="qlabel" data-i18n="pdfQuality">PDF 质量</span>
+      <span class="qlabel" data-i18n="exportFormat">导出格式</span>
       <div class="quality-seg" role="tablist">
-        <button type="button" data-quality="clear" data-i18n="qualityClear">清晰</button>
-        <button type="button" data-quality="small" data-i18n="qualitySmall">小体积</button>
+        <button type="button" data-format="pdf">PDF</button>
+        <button type="button" data-format="jpg">JPG</button>
+        <button type="button" data-format="png">PNG</button>
+      </div>
+    </div>
+    <div class="quality-row">
+      <span class="qlabel" data-i18n="exportPrecision">精度</span>
+      <div class="quality-seg" role="tablist">
+        <button type="button" data-precision="high" data-i18n="precisionHigh">高</button>
+        <button type="button" data-precision="medium" data-i18n="precisionMedium">中</button>
+        <button type="button" data-precision="low" data-i18n="precisionLow">低</button>
       </div>
     </div>
     <div class="row">
       <button class="btn primary" id="exportShareBtn" type="button" data-i18n="shareSave">分享 / 保存</button>
-      <button class="btn" id="exportOpenBtn" type="button" data-i18n="openPdf">打开 PDF</button>
+      <button class="btn" id="exportOpenBtn" type="button" data-i18n="openFile">打开</button>
       <a class="btn disabled" id="exportDownloadBtn" data-i18n="download">下载</a>
     </div>
     <button class="btn ghost close" id="exportCloseBtn" type="button" data-i18n="close">关闭</button>
@@ -485,8 +503,8 @@ var STRINGS = {
   zh: {
     title:'DocScanner', countNone:'还没有扫描页', hint:'处理都在本机完成，不上传',
     emptyH1:'拍一张，变成规整的文档',
-    emptyP:'对着纸张拍照或从相册选图，拖动四角校正透视，选个滤镜，多页一起导出 PDF。',
-    step1:'拍照 / 选图', step2:'调四角', step3:'选滤镜', step4:'导出 PDF',
+    emptyP:'对着纸张拍照或从相册选图，拖动四角校正透视，选个滤镜，多页一起导出 PDF、JPG 或 PNG。',
+    step1:'拍照 / 选图', step2:'调四角', step3:'选滤镜', step4:'导出',
     editorSub:'拖动圆点对准纸张四角',
     editorTip:'自动框选会找纸张轮廓，背景杂乱或纸张与桌面颜色接近时可能不准，手动拖圆点即可。',
     filtersTitle:'滤镜与效果', fEnhance:'文档增强', fBw:'黑白文档', fGray:'灰度', fOriginal:'原图',
@@ -497,8 +515,8 @@ var STRINGS = {
     ocrNote:'首次识别需联网下载识别引擎与中文语言包（约十几 MB），之后浏览器会缓存。识别在本机进行，图片不上传。',
     ocrPlaceholder:'识别结果会出现在这里，可直接修改', ocrAria:'OCR 识别结果',
     footNote:'页面保存在这台设备的浏览器里，刷新或关掉再打开都还在；清除浏览器数据会一并清掉。',
-    exportTitle:'导出 PDF', shareSave:'分享 / 保存', openPdf:'打开 PDF', download:'下载', close:'关闭',
-    camera:'拍照', gallery:'选图', exportPdf:'导出 PDF', cameraScan:'拍照扫描', galleryPick:'从相册选图',
+    exportTitle:'导出', shareSave:'分享 / 保存', openFile:'打开', download:'下载', close:'关闭',
+    camera:'拍照', gallery:'选图', exportPdf:'导出', cameraScan:'拍照扫描', galleryPick:'从相册选图',
     autoFrame:'自动框选', rotate:'旋转 90°', resetFrame:'重置边框', directDownload:'直接下载',
     ocrCurrent:'识别当前页', copyText:'复制文字',
     importing:'正在导入 {n} 张…', added:'已添加 {n} 页',
@@ -512,17 +530,17 @@ var STRINGS = {
     deletePage:'删除第 {n} 页', confirmDelete:'确认删除', deletedPage:'已删除这一页',
     imgGenFail:'页面图片生成失败（可能是内存不足），删掉几页或重拍再试',
     pdfAssembleFail:'PDF 组装失败：{msg}', pageRenderFail:'第 {n} 页渲染失败',
-    pdfBuilding:'正在生成 PDF…',
-    pdfReady:'PDF 已生成（{n} 页，约 {kb} KB）。点下面任一按钮保存：',
+    pdfBuilding:'正在生成 {format}…',
+    pdfReady:'{format} 已生成（{n} 页，约 {kb} KB）。点下面任一按钮保存：',
     pdfGenFailSheet:'生成失败：{msg}。再点一次导出试试。', unknownError:'未知错误',
     shareOpened:'已打开分享，可存到「文件」或发给别人', shareCancelled:'已取消分享',
     shareFailed:'分享没成功，用下面按钮打开或下载',
-    pdfOpened:'PDF 已打开，点分享图标可保存到「文件」',
+    pdfOpened:'{format} 已打开，点分享图标可保存到「文件」',
     popupBlocked:'浏览器拦住了新窗口，用下面按钮保存',
     popupBlockedShare:'浏览器拦住了新窗口，试试「分享 / 保存」',
-    pdfDownloading:'PDF 已生成，开始下载（共 {n} 页）',
-    pdfGeneratingProgress:'正在生成 PDF… {done} / {total}',
-    pdfGenFailed:'PDF 生成失败：{msg}',
+    pdfDownloading:'{format} 已生成，开始下载（共 {n} 页）',
+    pdfGeneratingProgress:'正在生成 {format}… {done} / {total}',
+    pdfGenFailed:'{format} 生成失败：{msg}',
     ocrLoadingEngine:'正在加载识别引擎（首次需联网下载）…',
     ocrRecognizing:'正在识别…', ocrRecognizingPct:'正在识别… {n}%',
     ocrLoadingLang:'正在加载语言包…',
@@ -541,7 +559,7 @@ var STRINGS = {
     cancel:'取消', shoot:'拍照', systemCamera:'系统相机',
     cameraFallback:'打不开实时预览，已切换到系统相机',
     continueNext:'继续拍下一页', appendGallery:'从相册追加',
-    pdfQuality:'PDF 质量', qualityClear:'清晰', qualitySmall:'小体积',
+    exportFormat:'导出格式', exportPrecision:'精度', precisionHigh:'高', precisionMedium:'中', precisionLow:'低',
     dragReorder:'拖动排序',
     idCard:'证件模式', idCardDocName:'证件 {date}',
     idCardFrontHint:'拍证件正面，放进框里', idCardBackHint:'再拍证件背面',
@@ -557,8 +575,8 @@ var STRINGS = {
     title:'DocScanner', countNone:'No scanned pages yet',
     hint:'Everything is processed on your device, nothing is uploaded',
     emptyH1:'Take a photo, get a clean document',
-    emptyP:'Photograph a page or pick an image, drag the corners to fix the perspective, pick a filter, and export multiple pages as one PDF.',
-    step1:'Photo / pick', step2:'Crop', step3:'Filter', step4:'Export PDF',
+    emptyP:'Photograph a page or pick an image, drag the corners to fix the perspective, pick a filter, and export multiple pages as PDF, JPG or PNG.',
+    step1:'Photo / pick', step2:'Crop', step3:'Filter', step4:'Export',
     editorSub:'Drag the dots to the corners of the page',
     editorTip:'Auto-detect looks for the page outline; with a busy background or a page that blends into the desk it may miss — just drag the dots.',
     filtersTitle:'Filters & adjustments', fEnhance:'Document', fBw:'B&W document', fGray:'Grayscale', fOriginal:'Original',
@@ -569,8 +587,8 @@ var STRINGS = {
     ocrNote:'First use downloads the recognition engine and Chinese language pack (a dozen MB or so); after that it is cached. Recognition runs on your device; images are never uploaded.',
     ocrPlaceholder:'Recognized text will appear here; you can edit it', ocrAria:'OCR result',
     footNote:'Pages are saved in this device’s browser, so they are still here after a refresh or reopening. Clearing browser data deletes them too.',
-    exportTitle:'Export PDF', shareSave:'Share / save', openPdf:'Open PDF', download:'Download', close:'Close',
-    camera:'Photo', gallery:'Gallery', exportPdf:'Export PDF', cameraScan:'Scan with camera', galleryPick:'Choose from gallery',
+    exportTitle:'Export', shareSave:'Share / save', openFile:'Open', download:'Download', close:'Close',
+    camera:'Photo', gallery:'Gallery', exportPdf:'Export', cameraScan:'Scan with camera', galleryPick:'Choose from gallery',
     autoFrame:'Auto-detect', rotate:'Rotate 90°', resetFrame:'Reset frame', directDownload:'Direct download',
     ocrCurrent:'Recognize this page', copyText:'Copy text',
     importing:'Importing {n} images…', added:'Added {n} pages',
@@ -584,17 +602,17 @@ var STRINGS = {
     deletePage:'Delete page {n}', confirmDelete:'Confirm delete', deletedPage:'Page deleted',
     imgGenFail:'Could not generate the page image (possibly out of memory) — delete a few pages or rescan',
     pdfAssembleFail:'Failed to assemble PDF: {msg}', pageRenderFail:'Failed to render page {n}',
-    pdfBuilding:'Generating PDF…',
-    pdfReady:'PDF ready ({n} pages, about {kb} KB). Tap a button to save it:',
+    pdfBuilding:'Generating {format}…',
+    pdfReady:'{format} ready ({n} pages, about {kb} KB). Tap a button to save:',
     pdfGenFailSheet:'Generation failed: {msg}. Tap export to try again.', unknownError:'unknown error',
     shareOpened:'Share sheet open — save it to Files or send it on', shareCancelled:'Sharing cancelled',
     shareFailed:'Sharing did not work — open or download it with the buttons below',
-    pdfOpened:'PDF opened — tap the share icon to save it to Files',
+    pdfOpened:'{format} opened — tap the share icon to save it to Files',
     popupBlocked:'The browser blocked the new window — save it with the buttons below',
     popupBlockedShare:'The browser blocked the new window — try “Share / save”',
-    pdfDownloading:'PDF ready, downloading ({n} pages)',
-    pdfGeneratingProgress:'Generating PDF… {done} / {total}',
-    pdfGenFailed:'PDF generation failed: {msg}',
+    pdfDownloading:'{format} ready, downloading ({n} pages)',
+    pdfGeneratingProgress:'Generating {format}… {done} / {total}',
+    pdfGenFailed:'{format} generation failed: {msg}',
     ocrLoadingEngine:'Loading recognition engine (first time needs internet)…',
     ocrRecognizing:'Recognizing…', ocrRecognizingPct:'Recognizing… {n}%',
     ocrLoadingLang:'Loading language pack…',
@@ -613,7 +631,7 @@ var STRINGS = {
     cancel:'Cancel', shoot:'Take photo', systemCamera:'System camera',
     cameraFallback:'Live preview unavailable — switched to the system camera',
     continueNext:'Scan next page', appendGallery:'Add from gallery',
-    pdfQuality:'PDF quality', qualityClear:'Sharp', qualitySmall:'Small file',
+    exportFormat:'Format', exportPrecision:'Quality', precisionHigh:'High', precisionMedium:'Medium', precisionLow:'Low',
     dragReorder:'Drag to reorder',
     idCard:'ID card', idCardDocName:'ID card {date}',
     idCardFrontHint:'Photograph the front of the ID, inside the frame', idCardBackHint:'Now photograph the back',
@@ -629,8 +647,8 @@ var STRINGS = {
     title:'DocScanner', countNone:'Aún no hay páginas escaneadas',
     hint:'Todo se procesa en tu dispositivo, sin subir nada',
     emptyH1:'Haz una foto y conviértela en un documento limpio',
-    emptyP:'Fotografía una hoja o elige una imagen, ajusta las esquinas para corregir la perspectiva, aplica un filtro y exporta varias páginas a un solo PDF.',
-    step1:'Fotografía / elige', step2:'Recorta', step3:'Filtro', step4:'Exportar PDF',
+    emptyP:'Fotografía una hoja o elige una imagen, ajusta las esquinas para corregir la perspectiva, aplica un filtro y exporta varias páginas a PDF, JPG o PNG.',
+    step1:'Fotografía / elige', step2:'Recorta', step3:'Filtro', step4:'Exportar',
     editorSub:'Arrastra los puntos hasta las esquinas de la hoja',
     editorTip:'La detección automática busca el contorno de la hoja; si el fondo es confuso o la hoja se parece a la mesa, puede fallar: ajusta los puntos a mano.',
     filtersTitle:'Filtros y ajustes', fEnhance:'Documento', fBw:'Blanco y negro', fGray:'Escala de grises', fOriginal:'Original',
@@ -641,8 +659,8 @@ var STRINGS = {
     ocrNote:'La primera vez hay que descargar el motor de reconocimiento y el paquete de chino (una decena de MB); luego queda en caché. El reconocimiento se hace en tu dispositivo, la imagen no se sube.',
     ocrPlaceholder:'El texto reconocido aparecerá aquí; puedes editarlo', ocrAria:'Resultado del OCR',
     footNote:'Las páginas se guardan en el navegador de este dispositivo: seguirán ahí al recargar o volver a abrir. Si borras los datos del navegador, se borrarán también.',
-    exportTitle:'Exportar PDF', shareSave:'Compartir / guardar', openPdf:'Abrir PDF', download:'Descargar', close:'Cerrar',
-    camera:'Foto', gallery:'Galería', exportPdf:'Exportar PDF', cameraScan:'Escanear con la cámara', galleryPick:'Elegir de la galería',
+    exportTitle:'Exportar', shareSave:'Compartir / guardar', openFile:'Abrir', download:'Descargar', close:'Cerrar',
+    camera:'Foto', gallery:'Galería', exportPdf:'Exportar', cameraScan:'Escanear con la cámara', galleryPick:'Elegir de la galería',
     autoFrame:'Detección automática', rotate:'Girar 90°', resetFrame:'Restablecer marco', directDownload:'Descarga directa',
     ocrCurrent:'Reconocer esta página', copyText:'Copiar texto',
     importing:'Importando {n} imágenes…', added:'Se han añadido {n} páginas',
@@ -656,17 +674,17 @@ var STRINGS = {
     deletePage:'Eliminar la página {n}', confirmDelete:'Confirmar borrado', deletedPage:'Página eliminada',
     imgGenFail:'No se pudo generar la imagen de la página (puede faltar memoria); borra algunas páginas o vuelve a escanear',
     pdfAssembleFail:'Error al montar el PDF: {msg}', pageRenderFail:'Error al procesar la página {n}',
-    pdfBuilding:'Generando PDF…',
-    pdfReady:'PDF listo ({n} páginas, unos {kb} KB). Toca un botón para guardarlo:',
+    pdfBuilding:'Generando {format}…',
+    pdfReady:'{format} listo ({n} páginas, unos {kb} KB). Toca un botón para guardar:',
     pdfGenFailSheet:'Error al generar: {msg}. Toca exportar otra vez.', unknownError:'error desconocido',
     shareOpened:'Compartiendo: guárdalo en «Archivos» o envíalo a quien quieras', shareCancelled:'Compartir cancelado',
     shareFailed:'No se pudo compartir; abre o descarga el PDF con los botones de abajo',
-    pdfOpened:'PDF abierto; toca el icono de compartir para guardarlo en «Archivos»',
+    pdfOpened:'{format} abierto; toca el icono de compartir para guardarlo en «Archivos»',
     popupBlocked:'El navegador bloqueó la ventana nueva; guarda el PDF con los botones de abajo',
     popupBlockedShare:'El navegador bloqueó la ventana nueva; prueba «Compartir / guardar»',
-    pdfDownloading:'PDF listo, descargando ({n} páginas)',
-    pdfGeneratingProgress:'Generando PDF… {done} / {total}',
-    pdfGenFailed:'Error al generar el PDF: {msg}',
+    pdfDownloading:'{format} listo, descargando ({n} páginas)',
+    pdfGeneratingProgress:'Generando {format}… {done} / {total}',
+    pdfGenFailed:'Error al generar {format}: {msg}',
     ocrLoadingEngine:'Cargando el motor de reconocimiento (la primera vez necesita internet)…',
     ocrRecognizing:'Reconociendo…', ocrRecognizingPct:'Reconociendo… {n}%',
     ocrLoadingLang:'Cargando paquete de idioma…',
@@ -685,7 +703,7 @@ var STRINGS = {
     cancel:'Cancelar', shoot:'Hacer foto', systemCamera:'Cámara del sistema',
     cameraFallback:'Vista previa no disponible; se ha cambiado a la cámara del sistema',
     continueNext:'Escanear otra página', appendGallery:'Añadir de la galería',
-    pdfQuality:'Calidad del PDF', qualityClear:'Nítido', qualitySmall:'Archivo pequeño',
+    exportFormat:'Formato', exportPrecision:'Calidad', precisionHigh:'Alta', precisionMedium:'Media', precisionLow:'Baja',
     dragReorder:'Arrastrar para ordenar',
     idCard:'Documento de identidad', idCardDocName:'Documento {date}',
     idCardFrontHint:'Fotografía el anverso del documento, dentro del marco', idCardBackHint:'Ahora fotografía el reverso',
@@ -775,8 +793,24 @@ var srcCache = {};         // id -> {canvas,data,w,h,rotation}
 var thumbCache = {};       // id -> dataUrl
 var exporting = false;
 var ocrBusy = false;
-var pdfQuality = 'clear';
-try { if (localStorage.getItem('doc-scanner-pdf-quality') === 'small') pdfQuality = 'small'; } catch(e){}
+var exportFormat = 'pdf';        /* pdf | jpg | png */
+var exportPrecision = 'medium';  /* high 2000px | medium 1600px | low 1000px */
+try {
+  var savedFormat = localStorage.getItem('doc-scanner-export-format');
+  if (savedFormat === 'jpg' || savedFormat === 'png' || savedFormat === 'pdf') exportFormat = savedFormat;
+  var savedPrecision = localStorage.getItem('doc-scanner-export-precision');
+  if (savedPrecision === 'high' || savedPrecision === 'medium' || savedPrecision === 'low'){
+    exportPrecision = savedPrecision;
+  } else if (localStorage.getItem('doc-scanner-pdf-quality') === 'small'){
+    exportPrecision = 'low';   /* migrate old 清晰/小体积 two-tier setting */
+  }
+} catch(e){}
+var PRECISION = {
+  high:   {maxDim: 2000, jpegQ: 0.92},
+  medium: {maxDim: 1600, jpegQ: 0.87},
+  low:    {maxDim: 1000, jpegQ: 0.62}
+};
+function formatLabel(){ return exportFormat.toUpperCase(); }
 var searchQuery = '';
 var undoStack = [];
 var idCardMode = false;
@@ -1757,7 +1791,7 @@ function renderAll(){
   document.querySelector('.bottombar').classList.toggle('hidden', view !== 'edit');
   $('exportBtn').disabled = !has;
   if (view === 'docs') renderDocs();
-  syncQualityUI();
+  syncExportUI();
   updateUndoBtn();
   schedulePdfPrebuild();
   if (!has || view !== 'edit'){
@@ -1998,7 +2032,7 @@ function renameDoc(d){
   d.name = name;
   d.updatedAt = Date.now();
   if (pdfCache && currentDoc() === d){
-    pdfCache.name = pdfFilename();
+    freshEntry(pdfCache);
     var dl = $('exportDownloadBtn');
     if (dl && dl.getAttribute('href')) dl.setAttribute('download', pdfCache.name);
   }
@@ -2262,28 +2296,37 @@ function buildPdf(jpegs){
   return new Blob(parts, {type:'application/pdf'});
 }
 /*PDF-END*/
-function pdfFilename(){
+function exportBaseName(){
   var d = currentDoc();
   var name = d && d.name ? d.name : '';
   name = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
              .replace(/\s+/g, ' ').trim()
              .replace(/\.+$/, '').slice(0, 80).trim();
-  if (/\.pdf$/i.test(name)) name = name.slice(0, -4).trim();
+  name = name.replace(/\.(pdf|jpe?g|png)$/i, '').trim();
   if (!name){
     var now = new Date();
     function p(v){ return String(v).padStart(2,'0'); }
     name = t('filePrefix') + now.getFullYear() + p(now.getMonth()+1) + p(now.getDate()) +
            '_' + p(now.getHours()) + p(now.getMinutes());
   }
-  return name + '.pdf';
+  return name;
 }
+function exportFileNames(format, count){
+  var base = exportBaseName();
+  var ext = format === 'jpg' ? '.jpg' : format === 'png' ? '.png' : '.pdf';
+  if (format === 'pdf' || count <= 1) return [base + ext];
+  var names = [];
+  for (var i=0;i<count;i++) names.push(base + '-' + (i+1) + ext);
+  return names;
+}
+function pdfFilename(){ return exportFileNames('pdf', 1)[0]; }
 function isIOS(){
   return /iP(hone|ad|od)/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 }
 
 /* ---- cached pre-build ---- */
-var pdfCache = null;        /* {sig, blob, url, name} */
+var pdfCache = null;        /* {sig, docId, format, files:[{blob,url,name,mime}], blob,url,name (first file), totalSize} */
 var pdfBuilding = null;     /* {sig, promise} */
 var pdfPrebuildTimer = null;
 /* Filename is NOT part of the cached blob: always derive it fresh from the
@@ -2291,7 +2334,11 @@ var pdfPrebuildTimer = null;
    on share/download/open without rebuilding the PDF. */
 function freshEntry(entry){
   if (!entry) return entry;
-  if (entry.docId === currentDocId) entry.name = pdfFilename();
+  if (entry.docId === currentDocId && entry.files){
+    var names = exportFileNames(entry.format, entry.files.length);
+    entry.files.forEach(function(f, i){ f.name = names[i]; });
+    entry.name = entry.files[0].name;
+  }
   return entry;
 }
 function pagesSignature(){
@@ -2301,51 +2348,94 @@ function pagesSignature(){
             p.enhanceStrength==null?100:p.enhanceStrength,
             p.corners.map(function(c){ return c.x.toFixed(3)+','+c.y.toFixed(3); }).join(';')
            ].join('|');
-  }).join('#') + '#' + pdfQuality;
+  }).join('#') + '#' + exportFormat + '#' + exportPrecision;
 }
-function syncQualityUI(){
-  Array.prototype.forEach.call(document.querySelectorAll('[data-quality]'), function(btn){
-    btn.classList.toggle('on', btn.dataset.quality === pdfQuality);
+function syncExportUI(){
+  Array.prototype.forEach.call(document.querySelectorAll('[data-format]'), function(btn){
+    btn.classList.toggle('on', btn.dataset.format === exportFormat);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-precision]'), function(btn){
+    btn.classList.toggle('on', btn.dataset.precision === exportPrecision);
   });
 }
-function setPdfQuality(q){
-  if (q !== 'clear' && q !== 'small') return;
-  if (q === pdfQuality) { syncQualityUI(); return; }
-  pdfQuality = q;
-  try { localStorage.setItem('doc-scanner-pdf-quality', q); } catch(e){}
-  syncQualityUI();
+function rebuildSheetIfOpen(){
   schedulePdfPrebuild();
   if (!$('exportSheet').classList.contains('hidden') && pages.length){
     showExportSheet('building');
     ensurePdf(function(done, total){
-      $('exportStatus').textContent = t('pdfGeneratingProgress', {done: done, total: total});
+      $('exportStatus').textContent = t('pdfGeneratingProgress', {format: formatLabel(), done: done, total: total});
     }).then(function(entry){ showExportSheet('ready', entry); })
       .catch(function(err){ showExportSheet('error', null, err && err.message); });
   }
 }
-function buildPdfNow(onProgress){
-  var snapshot = pages.slice();
-  var maxDim = pdfQuality === 'small' ? 1000 : 1600;
-  var jpegQ = pdfQuality === 'small' ? 0.62 : 0.87;
+function setExportFormat(f){
+  if (f !== 'pdf' && f !== 'jpg' && f !== 'png') return;
+  if (f === exportFormat) { syncExportUI(); return; }
+  exportFormat = f;
+  try { localStorage.setItem('doc-scanner-export-format', f); } catch(e){}
+  syncExportUI();
+  rebuildSheetIfOpen();
+}
+function setExportPrecision(p){
+  if (!PRECISION[p]) return;
+  if (p === exportPrecision) { syncExportUI(); return; }
+  exportPrecision = p;
+  try { localStorage.setItem('doc-scanner-export-precision', p); } catch(e){}
+  syncExportUI();
+  rebuildSheetIfOpen();
+}
+function canvasToBlob(canvas, mime, quality){
   return new Promise(function(resolve, reject){
-    var jpegs = [], i = 0;
+    if (canvas.toBlob){
+      canvas.toBlob(function(blob){
+        if (blob) resolve(blob); else reject(new Error(t('imgGenFail')));
+      }, mime, quality);
+    } else {
+      try { resolve(new Blob([dataUrlToBytes(canvas.toDataURL(mime, quality))], {type: mime})); }
+      catch(e){ reject(e); }
+    }
+  });
+}
+function buildExportNow(onProgress){
+  var snapshot = pages.slice();
+  var format = exportFormat;
+  var spec = PRECISION[exportPrecision];
+  var names = exportFileNames(format, snapshot.length);
+  return new Promise(function(resolve, reject){
+    var jpegs = [], files = [], i = 0;
     (function next(){
       if (i >= snapshot.length){
-        try { resolve(buildPdf(jpegs)); }
-        catch(e){ reject(new Error(t('pdfAssembleFail', {msg: (e && e.message || e)}))); }
+        try {
+          if (format === 'pdf'){
+            var blob = buildPdf(jpegs);
+            resolve([{blob: blob, name: names[0], mime: 'application/pdf'}]);
+          } else {
+            resolve(files);
+          }
+        } catch(e){ reject(new Error(t('pdfAssembleFail', {msg: (e && e.message || e)}))); }
         return;
       }
+      var idx = i;
       var page = snapshot[i++];
       ensureImage(page).then(function(){
-        var canvas = renderPageCanvas(page, maxDim);
+        var canvas = renderPageCanvas(page, spec.maxDim);
         if (!canvas) throw new Error(t('pageRenderFail', {n: i}));
-        jpegs.push({
-          bytes: dataUrlToBytes(canvas.toDataURL('image/jpeg', jpegQ)),
-          w: canvas.width, h: canvas.height
-        });
-        canvas.width = canvas.height = 0; /* release iOS canvas memory early */
-        if (onProgress) onProgress(i, snapshot.length);
-        setTimeout(next, 10);
+        var w = canvas.width, h = canvas.height;
+        if (format === 'pdf'){
+          jpegs.push({bytes: dataUrlToBytes(canvas.toDataURL('image/jpeg', spec.jpegQ)), w: w, h: h});
+          canvas.width = canvas.height = 0;
+          if (onProgress) onProgress(i, snapshot.length);
+          setTimeout(next, 10);
+          return null;
+        }
+        var mime = format === 'png' ? 'image/png' : 'image/jpeg';
+        return canvasToBlob(canvas, mime, format === 'jpg' ? spec.jpegQ : undefined)
+          .then(function(blob){
+            files.push({blob: blob, name: names[idx], mime: mime});
+            canvas.width = canvas.height = 0;
+            if (onProgress) onProgress(i, snapshot.length);
+            setTimeout(next, 10);
+          });
       }).catch(reject);
     })();
   });
@@ -2354,11 +2444,15 @@ function ensurePdf(onProgress){
   var sig = pagesSignature();
   if (pdfCache && pdfCache.sig === sig) return Promise.resolve(pdfCache);
   if (pdfBuilding && pdfBuilding.sig === sig) return pdfBuilding.promise;
-  var promise = buildPdfNow(onProgress).then(function(blob){
-    var entry = {sig:sig, docId:currentDocId, blob:blob, url:URL.createObjectURL(blob), name:pdfFilename()};
-    if (pdfCache && pdfCache.url !== entry.url){
-      var old = pdfCache.url;
-      setTimeout(function(){ URL.revokeObjectURL(old); }, 120000);
+  var format = exportFormat;
+  var promise = buildExportNow(onProgress).then(function(files){
+    files.forEach(function(f){ f.url = URL.createObjectURL(f.blob); });
+    var entry = {sig:sig, docId:currentDocId, format:format, files:files,
+                 blob:files[0].blob, url:files[0].url, name:files[0].name,
+                 totalSize: files.reduce(function(sum, f){ return sum + f.blob.size; }, 0)};
+    if (pdfCache && pdfCache.files){
+      var oldUrls = pdfCache.files.map(function(f){ return f.url; });
+      setTimeout(function(){ oldUrls.forEach(function(u){ URL.revokeObjectURL(u); }); }, 120000);
     }
     pdfCache = entry;
     if (pdfBuilding && pdfBuilding.sig === sig) pdfBuilding = null;
@@ -2386,13 +2480,13 @@ function showExportSheet(state, entry, errMsg){
   var shareBtn = $('exportShareBtn'), openBtn = $('exportOpenBtn'),
       dlBtn = $('exportDownloadBtn');
   if (state === 'building'){
-    status.textContent = t('pdfBuilding');
+    status.textContent = t('pdfBuilding', {format: formatLabel()});
     shareBtn.disabled = openBtn.disabled = true;
     dlBtn.classList.add('disabled');
     dlBtn.removeAttribute('href');
   } else if (state === 'ready' && entry){
     entry = freshEntry(entry);
-    status.textContent = t('pdfReady', {n: pages.length, kb: Math.max(1, Math.round(entry.blob.size/1024))});
+    status.textContent = t('pdfReady', {format: entry.format.toUpperCase(), n: pages.length, kb: Math.max(1, Math.round(entry.totalSize/1024))});
     shareBtn.disabled = openBtn.disabled = false;
     dlBtn.classList.remove('disabled');
     dlBtn.href = entry.url;
@@ -2407,39 +2501,56 @@ function showExportSheet(state, entry, errMsg){
 function hideExportSheet(){ $('exportSheet').classList.add('hidden'); }
 
 /* Must be called synchronously from a tap handler for share/open to work on iOS. */
-function deliverPdf(entry, preferShare){
+function deliverExport(entry, mode){
   entry = freshEntry(entry);
-  var file = null;
-  try { file = new File([entry.blob], entry.name, {type:'application/pdf'}); } catch(e){}
-  if (preferShare && file && navigator.canShare && navigator.canShare({files:[file]})){
-    navigator.share({files:[file], title:entry.name}).then(function(){
-      hideExportSheet();
-      toast(t('shareOpened'));
-    }).catch(function(err){
-      if (err && err.name === 'AbortError'){ toast(t('shareCancelled')); return; }
-      showExportSheet('ready', entry);
-      toast(t('shareFailed'), 4500);
-    });
-    return;
+  var fmt = entry.format.toUpperCase();
+  if (mode === 'share'){
+    var files = [];
+    try {
+      files = entry.files.map(function(f){ return new File([f.blob], f.name, {type: f.mime}); });
+    } catch(e){ files = []; }
+    if (files.length && navigator.canShare && navigator.canShare({files: files})){
+      navigator.share({files: files, title: entry.name}).then(function(){
+        hideExportSheet();
+        toast(t('shareOpened'));
+      }).catch(function(err){
+        if (err && err.name === 'AbortError'){ toast(t('shareCancelled')); return; }
+        showExportSheet('ready', entry);
+        toast(t('shareFailed'), 4500);
+      });
+      return;
+    }
+    mode = isIOS() ? 'open' : 'download';
   }
-  if (isIOS()){
-    var win = window.open(entry.url, '_blank');
-    if (win){
+  if (mode === 'open'){
+    var opened = 0;
+    entry.files.forEach(function(f){
+      if (window.open(f.url, '_blank')) opened++;
+    });
+    if (opened){
       hideExportSheet();
-      toast(t('pdfOpened'), 4500);
+      toast(t('pdfOpened', {format: fmt}), 4500);
     } else {
       showExportSheet('ready', entry);
       toast(t('popupBlocked'), 4500);
     }
     return;
   }
-  var a = document.createElement('a');
-  a.href = entry.url; a.download = entry.name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
+  /* download: one anchor per file, filenames carry the document name */
+  entry.files.forEach(function(f, i){
+    setTimeout(function(){
+      var a = document.createElement('a');
+      a.href = f.url; a.download = f.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }, i * 350);
+  });
   hideExportSheet();
-  toast(t('pdfDownloading', {n: pages.length}));
+  toast(t('pdfDownloading', {format: fmt, n: pages.length}));
+}
+function deliverPdf(entry, preferShare){
+  deliverExport(entry, preferShare ? 'share' : (isIOS() ? 'open' : 'download'));
 }
 function exportPdf(preferShare){
   if (!pages.length) return;
@@ -2451,14 +2562,14 @@ function exportPdf(preferShare){
   showExportSheet('building');
   exporting = true;
   ensurePdf(function(done, total){
-    $('exportStatus').textContent = t('pdfGeneratingProgress', {done: done, total: total});
+    $('exportStatus').textContent = t('pdfGeneratingProgress', {format: formatLabel(), done: done, total: total});
   }).then(function(entry){
     exporting = false;
     showExportSheet('ready', entry);
   }).catch(function(err){
     exporting = false;
     showExportSheet('error', null, err && err.message);
-    toast(t('pdfGenFailed', {msg: (err && err.message || t('unknownError'))}), 5000);
+    toast(t('pdfGenFailed', {format: formatLabel(), msg: (err && err.message || t('unknownError'))}), 5000);
   });
 }
 
@@ -2607,8 +2718,11 @@ document.addEventListener('keydown', function(e){
     e.preventDefault(); doUndo();
   }
 });
-Array.prototype.forEach.call(document.querySelectorAll('[data-quality]'), function(btn){
-  btn.addEventListener('click', function(){ setPdfQuality(btn.dataset.quality); });
+Array.prototype.forEach.call(document.querySelectorAll('[data-format]'), function(btn){
+  btn.addEventListener('click', function(){ setExportFormat(btn.dataset.format); });
+});
+Array.prototype.forEach.call(document.querySelectorAll('[data-precision]'), function(btn){
+  btn.addEventListener('click', function(){ setExportPrecision(btn.dataset.precision); });
 });
 $('docSearch').addEventListener('input', function(e){
   searchQuery = e.target.value || '';
@@ -2625,14 +2739,22 @@ $('ocrText').addEventListener('input', function(e){
 $('downloadBtn').addEventListener('click', function(){ exportPdf(false); });
 
 $('exportShareBtn').addEventListener('click', function(){
-  if (pdfCache && pdfCache.sig === pagesSignature()) deliverPdf(pdfCache, true);
+  if (pdfCache && pdfCache.sig === pagesSignature()) deliverExport(pdfCache, 'share');
   else exportPdf(true);
 });
 $('exportOpenBtn').addEventListener('click', function(){
   if (!pdfCache || pdfCache.sig !== pagesSignature()){ exportPdf(false); return; }
-  var win = window.open(pdfCache.url, '_blank');
-  if (win){ hideExportSheet(); toast(t('pdfOpened'), 4500); }
-  else toast(t('popupBlockedShare'), 4500);
+  deliverExport(pdfCache, 'open');
+});
+$('exportDownloadBtn').addEventListener('click', function(e){
+  if (pdfCache && pdfCache.sig === pagesSignature() && pdfCache.files.length > 1){
+    e.preventDefault();
+    deliverExport(pdfCache, 'download');
+  } else if (!pdfCache || pdfCache.sig !== pagesSignature()){
+    e.preventDefault();
+    exportPdf(false);
+  }
+  /* single file: let the anchor download href+download name natively */
 });
 $('exportCloseBtn').addEventListener('click', hideExportSheet);
 $('exportSheet').addEventListener('click', function(e){
