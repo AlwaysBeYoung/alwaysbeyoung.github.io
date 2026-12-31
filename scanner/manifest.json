@@ -1,0 +1,19 @@
+{
+  "name": "文档扫描",
+  "short_name": "扫描",
+  "description": "拍照校正、滤镜、多页导出 PDF，页面只存本机",
+  "lang": "zh-CN",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f4ee",
+  "theme_color": "#f7f4ee",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
