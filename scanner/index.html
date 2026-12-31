@@ -196,13 +196,9 @@
   .camera-overlay{position:fixed;inset:0;z-index:50;background:#14120f;display:flex;flex-direction:column}
   .camera-stage{position:relative;flex:1;overflow:hidden}
   .camera-stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-  .camera-guide{position:absolute;left:7%;right:7%;top:9%;bottom:9%;border:2px solid rgba(255,255,255,.85);border-radius:14px;box-shadow:0 0 0 9999px rgba(10,9,7,.45);transition:border-color .25s;pointer-events:none}
-  .camera-guide::before,.camera-guide::after{content:"";position:absolute;width:34px;height:34px;border:4px solid #fff;border-radius:4px}
-  .camera-guide::before{left:-4px;top:-4px;border-right:0;border-bottom:0}
-  .camera-guide::after{right:-4px;bottom:-4px;border-left:0;border-top:0}
-  .camera-guide.aligned{border-color:#3ecf8e}
-  .camera-guide.aligned::before,.camera-guide.aligned::after{border-color:#3ecf8e}
-  .camera-hint{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 14px);text-align:center;color:#fff;font-size:15px;font-weight:500;text-shadow:0 1px 8px rgba(0,0,0,.7);padding:0 20px;pointer-events:none}
+  .camera-guide{position:absolute;left:7%;right:7%;top:9%;bottom:9%;border:1.5px dashed rgba(255,255,255,.35);border-radius:14px;pointer-events:none}
+  .camera-quad{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+    .camera-hint{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 14px);text-align:center;color:#fff;font-size:15px;font-weight:500;text-shadow:0 1px 8px rgba(0,0,0,.7);padding:0 20px;pointer-events:none}
   .camera-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px calc(18px + env(safe-area-inset-bottom,0px));background:#14120f}
   .camera-bar .btn{background:rgba(255,255,255,.12);border-color:transparent;color:#fff}
   .shutter{width:72px;height:72px;flex:none;border-radius:50%;background:#fff;border:5px solid rgba(255,255,255,.45);padding:0;min-height:72px}
@@ -375,6 +371,7 @@
   <div class="camera-stage">
     <video id="cameraVideo" autoplay playsinline muted></video>
     <div class="camera-guide" id="cameraGuide"></div>
+    <canvas class="camera-quad" id="cameraQuad"></canvas>
     <div class="camera-hint" id="cameraHint"></div>
   </div>
   <div class="camera-bar">
@@ -479,7 +476,7 @@ var STRINGS = {
     confirmDeleteDoc:'确认删除', docDeleted:'文档已删除', docRenamed:'已重命名',
     renamePrompt:'文档名称', untitledDoc:'未命名文档', defaultDocName:'扫描 {date}',
     backDocs:'文档', openDoc:'打开 {name}',
-    cameraHint:'把纸张放进框里，四角对齐框线', cameraAligned:'已对齐，可以拍了',
+    cameraHint:'把文件放进画面，识别到外框会浮现出来', cameraFound:'已识别到文件外框，可微调角度', cameraAligned:'外框识别清晰，可以拍了',
     cancel:'取消', shoot:'拍照', systemCamera:'系统相机',
     cameraFallback:'打不开实时预览，已切换到系统相机',
     filePrefix:'扫描_'
@@ -540,7 +537,7 @@ var STRINGS = {
     confirmDeleteDoc:'Confirm delete', docDeleted:'Document deleted', docRenamed:'Renamed',
     renamePrompt:'Document name', untitledDoc:'Untitled document', defaultDocName:'Scan {date}',
     backDocs:'Documents', openDoc:'Open {name}',
-    cameraHint:'Fit the page inside the frame, corners on the lines', cameraAligned:'Aligned — ready to shoot',
+    cameraHint:'Put the document in view — its outline will appear', cameraFound:'Document outline detected — adjust the angle if needed', cameraAligned:'Outline looks clear — ready to shoot',
     cancel:'Cancel', shoot:'Take photo', systemCamera:'System camera',
     cameraFallback:'Live preview unavailable — switched to the system camera',
     filePrefix:'scan_'
@@ -601,7 +598,7 @@ var STRINGS = {
     confirmDeleteDoc:'Confirmar borrado', docDeleted:'Documento eliminado', docRenamed:'Renombrado',
     renamePrompt:'Nombre del documento', untitledDoc:'Documento sin título', defaultDocName:'Escaneo {date}',
     backDocs:'Documentos', openDoc:'Abrir {name}',
-    cameraHint:'Encaja la hoja en el marco, esquinas en las líneas', cameraAligned:'Alineado, listo para disparar',
+    cameraHint:'Pon el documento en pantalla: aparecerá su contorno', cameraFound:'Contorno detectado: ajusta el ángulo si hace falta', cameraAligned:'Contorno claro, listo para disparar',
     cancel:'Cancelar', shoot:'Hacer foto', systemCamera:'Cámara del sistema',
     cameraFallback:'Vista previa no disponible; se ha cambiado a la cámara del sistema',
     filePrefix:'escaneo_'
@@ -652,7 +649,7 @@ function applyLang(){
   setBtn('ocrCopyBtn','copy',t('copyText'));
   setBtn('backDocsBtn','left',t('backDocs'));
   document.getElementById('renameDocBtn').textContent = t('rename');
-  document.getElementById('cameraHint').textContent = cameraAligned ? t('cameraAligned') : t('cameraHint');
+  document.getElementById('cameraHint').textContent = t(cameraHintKey);
 }
 document.getElementById('langSwitch').addEventListener('click', function(e){
   var btn = e.target.closest('button[data-lang]');
@@ -1442,7 +1439,7 @@ function detectCorners(page){
 }
 
 /* ================= import ================= */
-function fileToPage(file){
+function fileToPage(file, presetCorners){
   return new Promise(function(resolve, reject){
     var url = URL.createObjectURL(file);
     var img = new Image();
@@ -1467,9 +1464,12 @@ function fileToPage(file){
       /* keep the downscaled bitmap as the working image */
       loadImage(page.dataUrl).then(function(small){
         imgCache[page.id] = small;
-        var found = null;
-        try { found = detectCorners(page); } catch(e){}
-        if (found) page.corners = found;
+        if (presetCorners) page.corners = presetCorners;
+        else {
+          var found = null;
+          try { found = detectCorners(page); } catch(e){}
+          if (found) page.corners = found;
+        }
         resolve(page);
       }, function(){ resolve(page); });
     };
@@ -1477,7 +1477,7 @@ function fileToPage(file){
     img.src = url;
   });
 }
-function addFiles(fileList){
+function addFiles(fileList, presetCorners){
   var files = Array.prototype.slice.call(fileList || []).filter(function(f){
     return !f.type || f.type.indexOf('image/') === 0;
   });
@@ -1495,7 +1495,7 @@ function addFiles(fileList){
   var chain = Promise.resolve(), added = [], failed = 0;
   files.forEach(function(file){
     chain = chain.then(function(){
-      return fileToPage(file).then(function(page){
+      return fileToPage(file, presetCorners).then(function(page){
         pages.push(page); added.push(page);
       }).catch(function(){ failed++; });
     });
@@ -2186,8 +2186,10 @@ function runOcr(){
 
 /* ================= guided camera ================= */
 var cameraStream = null;
-var cameraAligned = false;
+var cameraHintKey = 'cameraHint';
 var cameraDetectTimer = null;
+var cameraLastQuad = null;   /* {corners:[{x,y} x4 normalized to video frame], confidence, at} */
+var cameraDetectCanvas = null;
 function stopCamera(){
   clearInterval(cameraDetectTimer);
   cameraDetectTimer = null;
@@ -2197,8 +2199,9 @@ function stopCamera(){
   }
   $('cameraVideo').srcObject = null;
   $('cameraOverlay').classList.add('hidden');
-  cameraAligned = false;
-  $('cameraGuide').classList.remove('aligned');
+  cameraHintKey = 'cameraHint';
+  cameraLastQuad = null;
+  drawCameraQuad(null, 0);
 }
 function startCamera(fromNew){
   if (fromNew) pendingNewDoc = true;
@@ -2216,22 +2219,63 @@ function startCamera(fromNew){
     var video = $('cameraVideo');
     video.srcObject = stream;
     $('cameraOverlay').classList.remove('hidden');
+    cameraHintKey = 'cameraHint';
+    cameraLastQuad = null;
     $('cameraHint').textContent = t('cameraHint');
     var playP = video.play();
     if (playP && playP.catch) playP.catch(function(){});
     clearInterval(cameraDetectTimer);
-    cameraDetectTimer = setInterval(checkCameraAlignment, 1100);
+    cameraDetectTimer = setInterval(checkCameraAlignment, 400);
   }).catch(function(){
     toast(t('cameraFallback'), 4000);
     $('cameraInput').click();
+  });
+}
+/* Map a point normalized to the video frame into stage pixels under
+   object-fit:cover (scale to fill, crop the overflow symmetrically). */
+function coverMap(pt, vw, vh, sw, sh){
+  var scale = Math.max(sw / vw, sh / vh);
+  var dw = vw * scale, dh = vh * scale;
+  return {x: (sw - dw) / 2 + pt.x * dw, y: (sh - dh) / 2 + pt.y * dh};
+}
+function drawCameraQuad(corners, confidence){
+  var canvas = $('cameraQuad'), video = $('cameraVideo');
+  if (!canvas) return;
+  var stage = canvas.parentElement;
+  var sw = stage.clientWidth, sh = stage.clientHeight;
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (canvas.width !== Math.round(sw*dpr) || canvas.height !== Math.round(sh*dpr)){
+    canvas.width = Math.round(sw*dpr); canvas.height = Math.round(sh*dpr);
+  }
+  var ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,sw,sh);
+  if (!corners || !video.videoWidth) return;
+  var pts = corners.map(function(c){
+    return coverMap(c, video.videoWidth, video.videoHeight, sw, sh);
+  });
+  var good = confidence >= 0.62;
+  var color = good ? '#3ecf8e' : '#ffd34d';
+  ctx.beginPath();
+  pts.forEach(function(pt,i){ if (i===0) ctx.moveTo(pt.x,pt.y); else ctx.lineTo(pt.x,pt.y); });
+  ctx.closePath();
+  ctx.fillStyle = good ? 'rgba(62,207,142,.14)' : 'rgba(255,211,77,.12)';
+  ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = color; ctx.lineJoin = 'round';
+  ctx.stroke();
+  pts.forEach(function(pt){
+    ctx.beginPath(); ctx.arc(pt.x, pt.y, 7, 0, Math.PI*2);
+    ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = color; ctx.stroke();
   });
 }
 function checkCameraAlignment(){
   var video = $('cameraVideo');
   if (!cameraStream || video.readyState < 2 || !video.videoWidth) return;
   try {
-    var W = 220, H = Math.max(60, Math.round(220 * video.videoHeight / video.videoWidth));
-    var c = document.createElement('canvas');
+    var W = 240, H = Math.max(60, Math.round(240 * video.videoHeight / video.videoWidth));
+    if (!cameraDetectCanvas) cameraDetectCanvas = document.createElement('canvas');
+    var c = cameraDetectCanvas;
     c.width = W; c.height = H;
     var ctx = c.getContext('2d', {willReadFrequently:true});
     ctx.drawImage(video, 0, 0, W, H);
@@ -2240,19 +2284,26 @@ function checkCameraAlignment(){
     for (var i=0;i<W*H;i++)
       gray[i] = 0.299*d[i*4] + 0.587*d[i*4+1] + 0.114*d[i*4+2];
     var found = detectQuadFromGray(gray, W, H);
-    var aligned = false;
     if (found && found.corners){
-      /* guide box is roughly x .07-.93, y .09-.91 of the preview;
-         object-fit:cover crops, so use a loose tolerance */
-      var cs = found.corners;
-      aligned = cs[0].x < .30 && cs[0].y < .30 && cs[1].x > .70 && cs[1].y < .30 &&
-                cs[2].x > .70 && cs[2].y > .70 && cs[3].x < .30 && cs[3].y > .70;
+      var corners = found.corners;
+      /* light smoothing against jitter when the quad barely moved */
+      if (cameraLastQuad && Date.now() - cameraLastQuad.at < 1200){
+        var prev = cameraLastQuad.corners, close = true;
+        for (var k=0;k<4;k++)
+          if (Math.abs(prev[k].x-corners[k].x) > .12 || Math.abs(prev[k].y-corners[k].y) > .12) close = false;
+        if (close) corners = corners.map(function(pt,k){
+          return {x: prev[k].x*.45 + pt.x*.55, y: prev[k].y*.45 + pt.y*.55};
+        });
+      }
+      cameraLastQuad = {corners:corners, confidence:found.confidence, at:Date.now()};
+      drawCameraQuad(corners, found.confidence);
+      cameraHintKey = found.confidence >= 0.62 ? 'cameraAligned' : 'cameraFound';
+    } else {
+      cameraLastQuad = null;
+      drawCameraQuad(null, 0);
+      cameraHintKey = 'cameraHint';
     }
-    if (aligned !== cameraAligned){
-      cameraAligned = aligned;
-      $('cameraGuide').classList.toggle('aligned', aligned);
-      $('cameraHint').textContent = aligned ? t('cameraAligned') : t('cameraHint');
-    }
+    $('cameraHint').textContent = t(cameraHintKey);
   } catch(e){}
 }
 function shootCamera(){
@@ -2261,15 +2312,17 @@ function shootCamera(){
   var c = document.createElement('canvas');
   c.width = video.videoWidth; c.height = video.videoHeight;
   c.getContext('2d').drawImage(video, 0, 0);
+  var preset = (cameraLastQuad && Date.now() - cameraLastQuad.at < 2000)
+    ? cameraLastQuad.corners.map(function(pt){ return {x:pt.x, y:pt.y}; }) : null;
   stopCamera();
   if (c.toBlob){
     c.toBlob(function(blob){
-      if (blob) addFiles([blob]);
+      if (blob) addFiles([blob], preset);
       else $('cameraInput').click();
     }, 'image/jpeg', 0.94);
   } else {
     fetch(c.toDataURL('image/jpeg', 0.94)).then(function(r){ return r.blob(); })
-      .then(function(blob){ addFiles([blob]); })
+      .then(function(blob){ addFiles([blob], preset); })
       .catch(function(){ $('cameraInput').click(); });
   }
 }
