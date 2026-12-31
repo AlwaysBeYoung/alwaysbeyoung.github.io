@@ -1258,15 +1258,24 @@ function documentEnhance(d, W, H, brightness, contrast, strength){
       d[o2]=out[0]; d[o2+1]=out[1]; d[o2+2]=out[2]; d[o2+3]=255;
     }
   }
-  /* unsharp mask for crisp text edges */
+  /* Edge-aware unsharp mask: gaussian 3x3 blur, threshold so flat paper
+     and sensor noise stay untouched, soft knee + overshoot cap so text
+     edges go crisp without white halo. Amount scales with strength. */
   var orig = new Uint8ClampedArray(d);
-  var amt = 0.38*sF;
+  var amt = 0.95*sF, thresh = 5, cap = 30;
   for (y=1;y<H-1;y++){
     for (x=1;x<W-1;x++){
       var oo = (y*W+x)*4;
       for (c=0;c<3;c++){
-        var blur = (orig[oo-W*4+c]+orig[oo+W*4+c]+orig[oo-4+c]+orig[oo+4+c])/4;
-        d[oo+c] = clamp(orig[oo+c] + (orig[oo+c]-blur)*amt, 0, 255);
+        var blur = (orig[oo-W*4-4+c] + 2*orig[oo-W*4+c] + orig[oo-W*4+4+c]
+                  + 2*orig[oo-4+c] + 4*orig[oo+c] + 2*orig[oo+4+c]
+                  + orig[oo+W*4-4+c] + 2*orig[oo+W*4+c] + orig[oo+W*4+4+c]) / 16;
+        var diff = orig[oo+c] - blur;
+        var ad = Math.abs(diff);
+        if (ad <= thresh) continue;
+        var k = Math.min(1, (ad - thresh) / 18); /* soft knee */
+        var add = clamp(diff * amt * k, -cap, cap);
+        d[oo+c] = clamp(orig[oo+c] + add, 0, 255);
       }
     }
   }
