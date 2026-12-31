@@ -1945,10 +1945,19 @@ function buildPdf(jpegs){
 }
 /*PDF-END*/
 function pdfFilename(){
-  var now = new Date();
-  function p(v){ return String(v).padStart(2,'0'); }
-  return t('filePrefix') + now.getFullYear() + p(now.getMonth()+1) + p(now.getDate()) +
-         '_' + p(now.getHours()) + p(now.getMinutes()) + '.pdf';
+  var d = currentDoc();
+  var name = d && d.name ? d.name : '';
+  name = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
+             .replace(/\s+/g, ' ').trim()
+             .replace(/\.+$/, '').slice(0, 80).trim();
+  if (/\.pdf$/i.test(name)) name = name.slice(0, -4).trim();
+  if (!name){
+    var now = new Date();
+    function p(v){ return String(v).padStart(2,'0'); }
+    name = t('filePrefix') + now.getFullYear() + p(now.getMonth()+1) + p(now.getDate()) +
+           '_' + p(now.getHours()) + p(now.getMinutes());
+  }
+  return name + '.pdf';
 }
 function isIOS(){
   return /iP(hone|ad|od)/.test(navigator.userAgent) ||
@@ -1960,7 +1969,8 @@ var pdfCache = null;        /* {sig, blob, url, name} */
 var pdfBuilding = null;     /* {sig, promise} */
 var pdfPrebuildTimer = null;
 function pagesSignature(){
-  return pages.map(function(p){
+  var d = currentDoc();
+  return (d ? d.id + '|' + (d.name || '') + '#' : '') + pages.map(function(p){
     return [p.id, p.rotation, p.filter, p.brightness, p.contrast,
             p.corners.map(function(c){ return c.x.toFixed(3)+','+c.y.toFixed(3); }).join(';')
            ].join('|');
