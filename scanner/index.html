@@ -230,6 +230,9 @@
   .camera-guide .tr{right:-2px;top:-2px;border-left:0;border-bottom:0;border-top-right-radius:14px}
   .camera-guide .bl{left:-2px;bottom:-2px;border-right:0;border-top:0;border-bottom-left-radius:14px}
   .camera-guide .br{right:-2px;bottom:-2px;border-left:0;border-top:0;border-bottom-right-radius:14px}
+  /* ID card mode: landscape card frame (1.586:1, DNI/ID card ratio) */
+  .camera-guide.idcard{left:50%;right:auto;top:46%;bottom:auto;transform:translate(-50%,-50%);
+    width:min(92%,calc((100dvh - 190px)*1.586));aspect-ratio:1.586/1}
     .camera-hint{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 14px);text-align:center;color:#fff;font-size:15px;font-weight:500;text-shadow:0 1px 8px rgba(0,0,0,.7);padding:0 20px;pointer-events:none}
   .camera-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px calc(18px + env(safe-area-inset-bottom,0px));background:#14120f}
   .camera-bar .btn{background:rgba(255,255,255,.12);border-color:transparent;color:#fff}
@@ -562,7 +565,7 @@ var STRINGS = {
     exportFormat:'导出格式', exportPrecision:'精度', precisionHigh:'高', precisionMedium:'中', precisionLow:'低',
     dragReorder:'拖动排序',
     idCard:'证件模式', idCardDocName:'证件 {date}',
-    idCardFrontHint:'拍证件正面，放进框里', idCardBackHint:'再拍证件背面',
+    idCardFrontHint:'证件横放，拍正面，放进横框里', idCardBackHint:'证件横放，再拍背面',
     idCardFrontDone:'正面好了，再拍背面', idCardDone:'证件正反面已拼成一页',
     idCardCancelled:'已取消证件模式',
     undo:'撤销', undone:'已撤销上一步',
@@ -634,7 +637,7 @@ var STRINGS = {
     exportFormat:'Format', exportPrecision:'Quality', precisionHigh:'High', precisionMedium:'Medium', precisionLow:'Low',
     dragReorder:'Drag to reorder',
     idCard:'ID card', idCardDocName:'ID card {date}',
-    idCardFrontHint:'Photograph the front of the ID, inside the frame', idCardBackHint:'Now photograph the back',
+    idCardFrontHint:'Hold the ID sideways (landscape) and photograph the front, inside the frame', idCardBackHint:'Keep it sideways — now photograph the back',
     idCardFrontDone:'Front done — now the back', idCardDone:'Front and back combined on one page',
     idCardCancelled:'ID card mode cancelled',
     undo:'Undo', undone:'Undone',
@@ -706,7 +709,7 @@ var STRINGS = {
     exportFormat:'Formato', exportPrecision:'Calidad', precisionHigh:'Alta', precisionMedium:'Media', precisionLow:'Baja',
     dragReorder:'Arrastrar para ordenar',
     idCard:'Documento de identidad', idCardDocName:'Documento {date}',
-    idCardFrontHint:'Fotografía el anverso del documento, dentro del marco', idCardBackHint:'Ahora fotografía el reverso',
+    idCardFrontHint:'Coloca el documento en horizontal y fotografía el anverso, dentro del marco', idCardBackHint:'En horizontal, ahora fotografía el reverso',
     idCardFrontDone:'Anverso listo; ahora el reverso', idCardDone:'Anverso y reverso unidos en una página',
     idCardCancelled:'Modo documento cancelado',
     undo:'Deshacer', undone:'Acción deshecha',
@@ -2648,6 +2651,8 @@ function stopCamera(){
 }
 function startCamera(fromNew){
   if (fromNew) pendingNewDoc = true;
+  /* ID card mode uses a landscape card guide frame; normal scan keeps the portrait frame */
+  $('cameraGuide').classList.toggle('idcard', !!idCardMode);
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
     toast(t('cameraFallback'), 4000);
     $('cameraInput').click();
