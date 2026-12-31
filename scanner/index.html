@@ -256,8 +256,8 @@
   .idcard-merge-actions .btn{min-height:50px}
   .idcard-merge-actions .btn.primary{grid-column:1/-1;font-size:16px}
   /* ---------- corner drag magnifier ---------- */
-  .corner-magnifier{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);z-index:60;
-    width:132px;height:132px;border-radius:28px;overflow:hidden;pointer-events:none;
+  .corner-magnifier{position:fixed;top:calc(env(safe-area-inset-top,0px) + 16px);z-index:999;
+    width:152px;height:152px;border-radius:28px;overflow:hidden;pointer-events:none;
     border:3px solid var(--accent);background:#2b2823;
     box-shadow:0 14px 36px -10px rgba(38,34,29,.55)}
   .corner-magnifier.left{left:14px}
@@ -2141,24 +2141,23 @@ function updateQuad(page){
   });
 }
 var magnifierRaf = 0;
-function updateMagnifier(page, i){
+function updateMagnifier(page, i, immediate){
   var mag = $('cornerMagnifier');
   if (!mag) return;
-  var src = sourcePixels(page);
-  if (!src) return;
   var c = page.corners[i];
-  /* opposite top corner from the finger, so the hand never covers it */
+  /* show the frame first, synchronously on pointerdown, so it can never
+     be missed while waiting for rAF or source pixels */
   mag.classList.toggle('right', c.x < 0.5);
   mag.classList.toggle('left', c.x >= 0.5);
   mag.classList.remove('hidden');
-  if (magnifierRaf) return;
-  magnifierRaf = requestAnimationFrame(function(){
-    magnifierRaf = 0;
+  var src = sourcePixels(page);
+  if (!src) return;
+  var draw = function(){
     var stage = $('editorStage');
     var rect = stage.getBoundingClientRect();
     var dispScale = rect.width / src.w;         /* screen px per source px */
     var zoom = 2.5;
-    var crop = 132 / (zoom * Math.max(0.05, dispScale)); /* source px across */
+    var crop = 152 / (zoom * Math.max(0.05, dispScale)); /* source px across */
     crop = Math.max(40, Math.min(crop, Math.max(src.w, src.h)));
     var cx = c.x * src.w, cy = c.y * src.h;
     var canvas = $('magnifierCanvas');
@@ -2168,6 +2167,12 @@ function updateMagnifier(page, i){
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(src.canvas, cx-crop/2, cy-crop/2, crop, crop,
                   0, 0, canvas.width, canvas.height);
+  };
+  if (immediate){ draw(); return; }
+  if (magnifierRaf) return;
+  magnifierRaf = requestAnimationFrame(function(){
+    magnifierRaf = 0;
+    draw();
   });
 }
 function hideMagnifier(){
@@ -2183,7 +2188,7 @@ function startDrag(ev, page, i){
   var handle = handleEls[i];
   var lastPreview = 0;
   try { handle.setPointerCapture(ev.pointerId); } catch(e){}
-  updateMagnifier(page, i);
+  updateMagnifier(page, i, true);
   function move(e){
     var rect = stage.getBoundingClientRect();
     page.corners[i] = {
