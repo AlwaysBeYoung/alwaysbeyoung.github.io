@@ -238,6 +238,23 @@
   .camera-bar .btn{background:rgba(255,255,255,.12);border-color:transparent;color:#fff}
   .shutter{width:72px;height:72px;flex:none;border-radius:50%;background:#fff;border:5px solid rgba(255,255,255,.45);padding:0;min-height:72px}
   .shutter:active{background:#d9f2e4}
+  /* ---------- ID card 3-step flow ---------- */
+  .idcard-flow{border-color:var(--accent);background:var(--accent-soft)}
+  .idcard-flow .flow-top{display:flex;align-items:center;gap:12px}
+  .idcard-dots{display:flex;gap:6px;flex:none}
+  .idcard-dots i{width:26px;height:6px;border-radius:3px;background:var(--line2)}
+  .idcard-dots i.on{background:var(--accent)}
+  .idcard-flow h2{font-size:17px;margin:0}
+  .idcard-flow p{margin:8px 0 0;color:var(--accent-ink);font-size:14.5px}
+  .idcard-confirm-bar{position:sticky;bottom:12px;z-index:6;background:var(--surface);
+    border:1px solid var(--line2);border-radius:14px;padding:10px;box-shadow:0 10px 28px -14px rgba(60,50,30,.45)}
+  .idcard-confirm-bar .btn.primary{flex:2 1 auto;min-height:52px;font-size:16px}
+  .idcard-confirm-bar .btn{min-height:52px}
+  .idcard-merge-img{display:block;width:100%;max-width:520px;margin:0 auto;border:1px solid var(--line);
+    border-radius:8px;background:#fff;box-shadow:0 2px 14px rgba(60,50,30,.18)}
+  .idcard-merge-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+  .idcard-merge-actions .btn{min-height:50px}
+  .idcard-merge-actions .btn.primary{grid-column:1/-1;font-size:16px}
   .hidden{display:none!important}
   @media (max-width:560px){
     .wrap{padding:14px 12px 4px}
@@ -309,7 +326,31 @@
   </section>
 
   <div id="appSections" class="hidden">
-    <div class="doc-head">
+    <!-- ID card 3-step flow banner -->
+    <section class="card idcard-flow hidden" id="idCardFlow" aria-live="polite">
+      <div class="flow-top">
+        <div class="idcard-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+        <h2 id="idCardStepTitle"></h2>
+      </div>
+      <p id="idCardStepHint"></p>
+    </section>
+
+    <!-- ID card step 3: merge preview -->
+    <section class="card hidden" id="idCardMergeCard">
+      <div class="card-head">
+        <h2 data-i18n="idCardStepMerge">3/3 · 合并预览</h2>
+        <span class="sub" data-i18n="idCardMergeSub">正反面拼成一页 A4</span>
+      </div>
+      <img class="idcard-merge-img" id="idCardMergeImg" alt="">
+      <div class="idcard-merge-actions">
+        <button class="btn" id="idCardReadjustFrontBtn" type="button" data-i18n="idCardReadjustFront">重新调整正面</button>
+        <button class="btn" id="idCardReadjustBackBtn" type="button" data-i18n="idCardReadjustBack">重新调整背面</button>
+        <button class="btn primary" id="idCardSaveBtn" type="button" data-i18n="idCardConfirmSave">确认合并，保存文档</button>
+        <button class="btn" id="idCardMergeCancelBtn" type="button" data-i18n="cancel">取消</button>
+      </div>
+    </section>
+
+    <div class="doc-head" id="docHead">
       <button class="btn small ghost" id="backDocsBtn" type="button"></button>
       <div class="doc-title" id="docTitle"></div>
       <button class="btn small ghost" id="renameDocBtn" type="button"></button>
@@ -327,20 +368,20 @@
           <polygon id="quadPoly" fill="rgba(15,107,92,.14)" stroke="#0f6b5c" stroke-width="0.45" stroke-linejoin="round"></polygon>
         </svg>
       </div>
+      <div class="toolbar hidden idcard-confirm-bar" id="idCardAdjustBar">
+        <button class="btn primary" id="idCardConfirmBtn" type="button"></button>
+        <button class="btn" id="idCardCancelBtn" type="button" data-i18n="cancel">取消</button>
+      </div>
       <div class="toolbar">
         <button class="btn small" id="autoBtn" type="button"></button>
         <button class="btn small" id="rotateBtn" type="button"></button>
         <button class="btn small" id="resetBtn" type="button"></button>
       </div>
       <p class="editor-tip" data-i18n="editorTip">自动框选会找纸张轮廓，背景杂乱或纸张与桌面颜色接近时可能不准，手动拖圆点即可。</p>
-      <div class="toolbar hidden" id="idCardAdjustBar">
-        <button class="btn primary" id="idCardConfirmBtn" type="button"></button>
-        <button class="btn" id="idCardCancelBtn" type="button" data-i18n="cancel">取消</button>
-      </div>
     </section>
 
     <!-- filter + result -->
-    <section class="card">
+    <section class="card" id="filterCard">
       <div class="card-head">
         <h2 data-i18n="filtersTitle">滤镜与效果</h2>
         <span class="sub" id="resultMeta"></span>
@@ -372,7 +413,7 @@
     </section>
 
     <!-- pages -->
-    <section class="card">
+    <section class="card" id="pagesCard">
       <div class="card-head">
         <h2 data-i18n="pagesTitle">全部页面</h2>
         <div class="head-actions">
@@ -404,7 +445,7 @@
     </section>
 
     <!-- OCR -->
-    <section class="card">
+    <section class="card" id="ocrCard">
       <div class="card-head">
         <h2 data-i18n="ocrTitle">识别文字（OCR）</h2>
         <span class="sub" data-i18n="ocrSub">当前页 · 中英混合</span>
@@ -418,7 +459,7 @@
       <textarea id="ocrText" class="hidden" data-i18n-placeholder="ocrPlaceholder" data-i18n-aria="ocrAria" placeholder="识别结果会出现在这里，可直接修改" aria-label="OCR 识别结果"></textarea>
     </section>
 
-    <p class="foot-note" data-i18n="footNote">页面保存在这台设备的浏览器里，刷新或关掉再打开都还在；清除浏览器数据会一并清掉。</p>
+    <p class="foot-note" id="footNote" data-i18n="footNote">页面保存在这台设备的浏览器里，刷新或关掉再打开都还在；清除浏览器数据会一并清掉。</p>
   </div>
 </div>
 
@@ -571,7 +612,11 @@ var STRINGS = {
     idCard:'证件模式', idCardDocName:'证件 {date}',
     idCardFrontHint:'证件横放，拍正面，放进横框里', idCardBackHint:'证件横放，再拍背面',
     idCardFrontDone:'正面好了，再拍背面', idCardDone:'证件正反面已拼成一页',
-    idCardCancelled:'已取消证件模式', idCardAdjustHint:'已自动拉正，拖四角可微调，预览实时矫正', idCardConfirmFront:'确认正面，拍背面', idCardConfirmBack:'确认背面，拼成一页',
+    idCardCancelled:'已取消证件模式', idCardAdjustHint:'已自动拉正，拖四角可微调，下方预览实时矫正；调好点确认', idCardConfirmFront:'确认正面，拍背面', idCardConfirmBack:'确认背面，查看合并',
+    idCardStepFront:'1/3 · 调整正面选框', idCardStepBack:'2/3 · 调整背面选框', idCardStepMerge:'3/3 · 合并预览',
+    idCardMergeSub:'正反面拼成一页 A4', idCardMergeHint:'检查合并效果；哪一面选框不准，点下面分别重新调整，调好再确认保存。',
+    idCardReadjustFront:'重新调整正面', idCardReadjustBack:'重新调整背面', idCardConfirmSave:'确认合并，保存文档',
+    idCardConfirmFrontReturn:'确认正面，返回合并', idCardConfirmBackReturn:'确认背面，返回合并',
     undo:'撤销', undone:'已撤销上一步',
     searchPlaceholder:'搜索文档名或识别出的文字', docsNoResults:'没有匹配的文档，换个关键词试试。',
     enhanceStrength:'增强强度',
@@ -643,7 +688,11 @@ var STRINGS = {
     idCard:'ID card', idCardDocName:'ID card {date}',
     idCardFrontHint:'Hold the ID sideways (landscape) and photograph the front, inside the frame', idCardBackHint:'Keep it sideways — now photograph the back',
     idCardFrontDone:'Front done — now the back', idCardDone:'Front and back combined on one page',
-    idCardCancelled:'ID card mode cancelled', idCardAdjustHint:'Auto-straightened — drag the corners to fine-tune, preview updates live', idCardConfirmFront:'Confirm front, shoot back', idCardConfirmBack:'Confirm back, combine',
+    idCardCancelled:'ID card mode cancelled', idCardAdjustHint:'Auto-straightened — drag the corners to fine-tune; the preview below updates live. Tap confirm when it looks right.', idCardConfirmFront:'Confirm front, shoot back', idCardConfirmBack:'Confirm back, preview merge',
+    idCardStepFront:'1/3 · Adjust front frame', idCardStepBack:'2/3 · Adjust back frame', idCardStepMerge:'3/3 · Merge preview',
+    idCardMergeSub:'Front and back on one A4 page', idCardMergeHint:'Check the merged page. If either side is framed badly, readjust that side below, then confirm to save.',
+    idCardReadjustFront:'Readjust front', idCardReadjustBack:'Readjust back', idCardConfirmSave:'Confirm merge & save',
+    idCardConfirmFrontReturn:'Confirm front, back to merge', idCardConfirmBackReturn:'Confirm back, back to merge',
     undo:'Undo', undone:'Undone',
     searchPlaceholder:'Search titles or recognized text', docsNoResults:'No matching documents — try another keyword.',
     enhanceStrength:'Enhancement strength',
@@ -715,7 +764,11 @@ var STRINGS = {
     idCard:'Documento de identidad', idCardDocName:'Documento {date}',
     idCardFrontHint:'Coloca el documento en horizontal y fotografía el anverso, dentro del marco', idCardBackHint:'En horizontal, ahora fotografía el reverso',
     idCardFrontDone:'Anverso listo; ahora el reverso', idCardDone:'Anverso y reverso unidos en una página',
-    idCardCancelled:'Modo documento cancelado', idCardAdjustHint:'Enderezado automático: arrastra las esquinas para ajustar, la vista previa se actualiza en vivo', idCardConfirmFront:'Confirmar anverso, fotografiar reverso', idCardConfirmBack:'Confirmar reverso y unir',
+    idCardCancelled:'Modo documento cancelado', idCardAdjustHint:'Enderezado automático: arrastra las esquinas para ajustar; la vista previa de abajo se actualiza en vivo. Confirma cuando esté bien.', idCardConfirmFront:'Confirmar anverso, fotografiar reverso', idCardConfirmBack:'Confirmar reverso y ver la unión',
+    idCardStepFront:'1/3 · Ajustar el marco del anverso', idCardStepBack:'2/3 · Ajustar el marco del reverso', idCardStepMerge:'3/3 · Vista previa de la unión',
+    idCardMergeSub:'Anverso y reverso en una página A4', idCardMergeHint:'Revisa la página unida. Si un lado está mal encuadrado, reajusta ese lado abajo y luego confirma para guardar.',
+    idCardReadjustFront:'Reajustar anverso', idCardReadjustBack:'Reajustar reverso', idCardConfirmSave:'Confirmar unión y guardar',
+    idCardConfirmFrontReturn:'Confirmar anverso, volver a la unión', idCardConfirmBackReturn:'Confirmar reverso, volver a la unión',
     undo:'Deshacer', undone:'Acción deshecha',
     searchPlaceholder:'Buscar por título o texto reconocido', docsNoResults:'Sin documentos coincidentes; prueba otra palabra.',
     enhanceStrength:'Intensidad de mejora',
@@ -775,7 +828,7 @@ function applyLang(){
   if (ub) ub.innerHTML = ICONS.undo + '<span>' + t('undo') + '</span>';
   document.getElementById('cameraHint').textContent =
     (typeof idCardMode !== 'undefined' && idCardMode)
-      ? t(idCardFront ? 'idCardBackHint' : 'idCardFrontHint') : t('cameraHint');
+      ? t((typeof idCardStep !== 'undefined' && idCardStep === 2) ? 'idCardBackHint' : 'idCardFrontHint') : t('cameraHint');
 }
 document.getElementById('langSwitch').addEventListener('click', function(e){
   var btn = e.target.closest('button[data-lang]');
@@ -821,7 +874,13 @@ function formatLabel(){ return exportFormat.toUpperCase(); }
 var searchQuery = '';
 var undoStack = [];
 var idCardMode = false;
+var idCardStep = 0;       /* 1 adjust front | 2 adjust back | 3 merge preview */
 var idCardFront = null;   /* {dataUrl,w,h} of rendered front side */
+var idCardBackSide = null;/* {dataUrl,w,h} of rendered back side */
+var idCardFrontPage = null; /* original front page, kept so it can be readjusted */
+var idCardBackPage = null;  /* original back page, kept so it can be readjusted */
+var idCardMergePage = null; /* merged A4 page, not saved until step-3 confirm */
+var idCardReturnToMerge = false; /* readjusting a side from the merge preview */
 var idCardAdjust = null;  /* page being corner-adjusted in ID mode */
 
 var $ = function(id){ return document.getElementById(id); };
@@ -1727,51 +1786,87 @@ function addFiles(fileList){
   });
 }
 
-/* ================= ID card mode ================= */
+/* ================= ID card mode: 3 explicit steps =================
+   1 adjust front frame -> 2 adjust back frame -> 3 merge preview.
+   Both original side pages are kept until the merge is confirmed, so
+   either side can be readjusted separately from the merge preview.
+   Nothing is saved as a document before the step-3 confirm. */
+function resetIdCardState(){
+  idCardMode = false; idCardStep = 0;
+  idCardFront = null; idCardBackSide = null;
+  idCardFrontPage = null; idCardBackPage = null;
+  idCardMergePage = null; idCardAdjust = null;
+  idCardReturnToMerge = false;
+}
 function startIdCard(){
+  resetIdCardState();
   idCardMode = true;
-  idCardFront = null;
+  idCardStep = 1;
   pendingNewDoc = true;
   startCamera(true);
 }
+function enterIdCardAdjust(page, step, returnToMerge){
+  page.kind = 'idcard-side';
+  idCardStep = step;
+  idCardReturnToMerge = !!returnToMerge;
+  idCardAdjust = page;
+  pages = [page];
+  currentDocId = null;
+  selectedId = page.id;
+  view = 'edit';
+  renderAll();
+  window.scrollTo(0, 0);
+}
 function handleIdCardFile(file){
+  var step = idCardStep === 2 ? 2 : 1;
   toast(t('importing', {n: 1}), 60000);
   fileToPage(file).then(function(page){
-    /* fileToPage already ran full corner detection; show the editor so the
-       user can drag corners with live perspective-corrected preview. */
-    page.kind = 'idcard-side';
-    idCardAdjust = page;
-    pages = [page];
-    currentDocId = null;
-    selectedId = page.id;
-    view = 'edit';
-    renderAll();
+    /* fileToPage already ran full corner detection; the adjust step shows
+       the frame with live perspective-corrected preview below it. */
+    if (step === 2) idCardBackPage = page; else idCardFrontPage = page;
+    enterIdCardAdjust(page, step, false);
     toast(t('idCardAdjustHint'), 4000);
   }).catch(function(){
-    idCardMode = false; idCardFront = null; idCardAdjust = null; pendingNewDoc = false;
+    resetIdCardState(); pendingNewDoc = false;
+    view = 'new'; pages = []; currentDocId = null;
+    renderAll();
     toast(t('readFail'), 4500);
   });
+}
+function renderIdCardSide(page){
+  var canvas = renderPageCanvas(page, 1400, 1.586);
+  if (!canvas) return null;
+  var side = {dataUrl: canvas.toDataURL('image/jpeg', 0.92),
+              w: canvas.width, h: canvas.height};
+  canvas.width = canvas.height = 0;
+  return side;
 }
 function confirmIdCardSide(){
   var page = idCardAdjust;
   if (!page) return;
-  /* perspective warp to a landscape card rectangle (1.586:1) */
-  var canvas = renderPageCanvas(page, 1400, 1.586);
-  if (!canvas){ toast(t('readFail'), 4500); return; }
-  var side = {dataUrl: canvas.toDataURL('image/jpeg', 0.92),
-              w: canvas.width, h: canvas.height};
-  canvas.width = canvas.height = 0;
-  idCardAdjust = null;
-  if (!idCardFront){
+  var side = renderIdCardSide(page);
+  if (!side){ toast(t('readFail'), 4500); return; }
+  if (idCardStep === 1){
+    idCardFrontPage = page;
     idCardFront = side;
+    idCardAdjust = null;
+    if (idCardReturnToMerge && idCardBackPage){
+      buildIdCardMerge();
+      return;
+    }
+    idCardStep = 2;
     toast(t('idCardFrontDone'), 4000);
     startCamera(false);
     return;
   }
-  var front = idCardFront;
-  idCardFront = null;
-  idCardMode = false;
-  Promise.all([loadImage(front.dataUrl), loadImage(side.dataUrl)])
+  idCardBackPage = page;
+  idCardBackSide = side;
+  idCardAdjust = null;
+  buildIdCardMerge();
+}
+function buildIdCardMerge(){
+  if (!idCardFront || !idCardBackSide){ toast(t('readFail'), 4500); return; }
+  Promise.all([loadImage(idCardFront.dataUrl), loadImage(idCardBackSide.dataUrl)])
     .then(function(imgs){
       var W = 1500, H = 2121, M = 110;
       var c = document.createElement('canvas');
@@ -1785,42 +1880,92 @@ function confirmIdCardSide(){
         var w = img.naturalWidth*sc, h = img.naturalHeight*sc;
         ctx.drawImage(img, (W-w)/2, k*(H/2) + (H/2-h)/2, w, h);
       });
-      var d = new Date();
-      function pp(v){ return String(v).padStart(2,'0'); }
-      var nd = {id: uid(),
-                name: t('idCardDocName', {date: d.getFullYear()+'-'+pp(d.getMonth()+1)+'-'+pp(d.getDate())}),
-                createdAt: Date.now(), updatedAt: Date.now(), cover: null, pages: []};
       var pg = {id: uid(), dataUrl: c.toDataURL('image/jpeg', 0.92),
                 corners: [{x:.01,y:.01},{x:.99,y:.01},{x:.99,y:.99},{x:.01,y:.99}],
                 filter: 'original', brightness: 0, contrast: 0, rotation: 0,
                 order: 0, enhanceStrength: 100, ocrText: '', kind: 'idcard'};
       c.width = c.height = 0;
-      docs.unshift(nd);
-      currentDocId = nd.id;
-      pages = nd.pages;
-      pages.push(pg);
+      idCardMergePage = pg;
+      idCardStep = 3;
+      idCardReturnToMerge = false;
+      idCardAdjust = null;
+      pages = [pg];
+      currentDocId = null;
       selectedId = pg.id;
-      pendingNewDoc = false;
       view = 'edit';
       return ensureImage(pg).then(function(){
-        saveAll(); renderAll(); toast(t('idCardDone'));
+        renderAll();
+        window.scrollTo(0, 0);
       });
     }).catch(function(){ toast(t('readFail'), 4500); });
 }
+function readjustIdCardSide(which){
+  var page = which === 'front' ? idCardFrontPage : idCardBackPage;
+  if (!page) return;
+  enterIdCardAdjust(page, which === 'front' ? 1 : 2, true);
+}
+function confirmIdCardMerge(){
+  var pg = idCardMergePage;
+  if (!pg) return;
+  var d = new Date();
+  function pp(v){ return String(v).padStart(2,'0'); }
+  var nd = {id: uid(),
+            name: t('idCardDocName', {date: d.getFullYear()+'-'+pp(d.getMonth()+1)+'-'+pp(d.getDate())}),
+            createdAt: Date.now(), updatedAt: Date.now(), cover: null, pages: [pg]};
+  docs.unshift(nd);
+  currentDocId = nd.id;
+  pages = nd.pages;
+  selectedId = pg.id;
+  pendingNewDoc = false;
+  resetIdCardState();
+  view = 'edit';
+  saveAll(); renderAll(); toast(t('idCardDone'));
+  window.scrollTo(0, 0);
+}
 function cancelIdCardAdjust(){
-  idCardMode = false; idCardFront = null; idCardAdjust = null;
+  resetIdCardState();
   pendingNewDoc = false; pages = []; currentDocId = null; view = 'new';
   renderAll(); toast(t('idCardCancelled'));
 }
-function syncIdCardAdjustUI(){
-  var bar = $('idCardAdjustBar');
-  if (!bar) return;
-  bar.classList.toggle('hidden', !idCardAdjust);
-  if (idCardAdjust)
-    $('idCardConfirmBtn').textContent =
-      t(idCardFront ? 'idCardConfirmBack' : 'idCardConfirmFront');
+function syncIdCardUI(){
+  var inFlow = idCardMode && view === 'edit';
+  var flow = $('idCardFlow'), merge = $('idCardMergeCard'), bar = $('idCardAdjustBar');
+  if (!flow || !merge || !bar) return;
+  flow.classList.toggle('hidden', !inFlow);
+  merge.classList.toggle('hidden', !(inFlow && idCardStep === 3));
+  bar.classList.toggle('hidden', !(inFlow && idCardAdjust && idCardStep !== 3));
+  /* during the flow, hide everything that is not part of the current step */
+  $('mainTabs').classList.toggle('hidden', inFlow);
+  $('docHead').classList.toggle('hidden', inFlow);
+  $('editorCard').classList.toggle('hidden', inFlow && idCardStep === 3);
+  $('filterCard').classList.toggle('hidden', inFlow && idCardStep === 3);
+  $('pagesCard').classList.toggle('hidden', inFlow);
+  $('ocrCard').classList.toggle('hidden', inFlow);
+  $('footNote').classList.toggle('hidden', inFlow);
+  document.querySelector('.bottombar').classList.toggle('hidden', view !== 'edit' || inFlow);
+  if (!inFlow) return;
+  var titleKey = idCardStep === 1 ? 'idCardStepFront'
+               : idCardStep === 2 ? 'idCardStepBack' : 'idCardStepMerge';
+  $('idCardStepTitle').textContent = t(titleKey);
+  $('idCardStepHint').textContent =
+    t(idCardStep === 3 ? 'idCardMergeHint' : 'idCardAdjustHint');
+  Array.prototype.forEach.call(flow.querySelectorAll('.idcard-dots i'), function(dot, i){
+    dot.classList.toggle('on', i < idCardStep);
+  });
+  $('countText').textContent = t(titleKey);
+  if (idCardStep !== 3){
+    $('editorTitle').textContent = t(titleKey);
+    $('idCardConfirmBtn').textContent = t(
+      idCardReturnToMerge
+        ? (idCardStep === 1 ? 'idCardConfirmFrontReturn' : 'idCardConfirmBackReturn')
+        : (idCardStep === 1 ? 'idCardConfirmFront' : 'idCardConfirmBack'));
+  } else if (idCardMergePage){
+    var img = $('idCardMergeImg');
+    if (img.getAttribute('src') !== idCardMergePage.dataUrl)
+      img.src = idCardMergePage.dataUrl;
+  }
 }
-
+function syncIdCardAdjustUI(){ syncIdCardUI(); }
 
 /* ================= rendering ================= */
 function renderAll(){
@@ -1831,7 +1976,8 @@ function renderAll(){
   $('emptyState').classList.toggle('hidden', view !== 'new');
   $('docsSection').classList.toggle('hidden', view !== 'docs');
   $('appSections').classList.toggle('hidden', view !== 'edit');
-  document.querySelector('.bottombar').classList.toggle('hidden', view !== 'edit');
+  document.querySelector('.bottombar').classList.toggle('hidden', view !== 'edit' || idCardMode);
+  syncIdCardUI();
   $('exportBtn').disabled = !has;
   if (view === 'docs') renderDocs();
   syncExportUI();
@@ -2514,7 +2660,7 @@ function ensurePdf(onProgress){
 }
 function schedulePdfPrebuild(){
   clearTimeout(pdfPrebuildTimer);
-  if (!pages.length) return;
+  if (!pages.length || idCardMode) return;
   pdfPrebuildTimer = setTimeout(function(){
     ensurePdf(null).catch(function(){ /* surfaced when user actually exports */ });
   }, 900);
@@ -2713,7 +2859,7 @@ function startCamera(fromNew){
     video.srcObject = stream;
     $('cameraOverlay').classList.remove('hidden');
     $('cameraHint').textContent = idCardMode
-      ? t(idCardFront ? 'idCardBackHint' : 'idCardFrontHint') : t('cameraHint');
+      ? t(idCardStep === 2 ? 'idCardBackHint' : 'idCardFrontHint') : t('cameraHint');
     var playP = video.play();
     if (playP && playP.catch) playP.catch(function(){});
   }).catch(function(){
@@ -2747,8 +2893,15 @@ $('galleryBtn').addEventListener('click', function(){ $('galleryInput').click();
 $('emptyGalleryBtn').addEventListener('click', function(){ pendingNewDoc = true; $('galleryInput').click(); });
 $('cameraShootBtn').addEventListener('click', shootCamera);
 $('cameraCancelBtn').addEventListener('click', function(){
-  if (idCardMode){ idCardMode = false; idCardFront = null; idCardAdjust = null; toast(t('idCardCancelled')); }
-  pendingNewDoc = false; stopCamera();
+  stopCamera();
+  if (idCardMode && idCardStep === 2 && idCardFrontPage && !idCardBackPage){
+    /* backing out of the back shot returns to the front adjust step,
+       so the confirmed front is not lost */
+    enterIdCardAdjust(idCardFrontPage, 1, false);
+    return;
+  }
+  if (idCardMode){ resetIdCardState(); pages = []; currentDocId = null; view = 'new'; renderAll(); toast(t('idCardCancelled')); }
+  pendingNewDoc = false;
 });
 $('cameraSystemBtn').addEventListener('click', function(){ stopCamera(); $('cameraInput').click(); });
 $('tabNew').addEventListener('click', function(){ view = 'new'; renderAll(); window.scrollTo(0,0); });
@@ -2763,6 +2916,10 @@ $('appendGalleryBtn').addEventListener('click', function(){ pendingNewDoc = fals
 $('idCardBtn').addEventListener('click', startIdCard);
 $('idCardConfirmBtn').addEventListener('click', confirmIdCardSide);
 $('idCardCancelBtn').addEventListener('click', cancelIdCardAdjust);
+$('idCardReadjustFrontBtn').addEventListener('click', function(){ readjustIdCardSide('front'); });
+$('idCardReadjustBackBtn').addEventListener('click', function(){ readjustIdCardSide('back'); });
+$('idCardSaveBtn').addEventListener('click', confirmIdCardMerge);
+$('idCardMergeCancelBtn').addEventListener('click', cancelIdCardAdjust);
 $('undoBtn').addEventListener('click', doUndo);
 document.addEventListener('keydown', function(e){
   if ((e.metaKey || e.ctrlKey) && (e.key === 'z' || e.key === 'Z') &&

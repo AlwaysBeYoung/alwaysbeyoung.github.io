@@ -1,4 +1,4 @@
-const CACHE = "doc-scanner-v16";
+const CACHE = "doc-scanner-v17";
 const ASSETS = ["./", "./index.html", "./manifest.json?v=13", "./icon.svg?v=13"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
