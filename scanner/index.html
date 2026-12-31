@@ -255,6 +255,19 @@
   .idcard-merge-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
   .idcard-merge-actions .btn{min-height:50px}
   .idcard-merge-actions .btn.primary{grid-column:1/-1;font-size:16px}
+  /* ---------- corner drag magnifier ---------- */
+  .corner-magnifier{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);z-index:60;
+    width:132px;height:132px;border-radius:28px;overflow:hidden;pointer-events:none;
+    border:3px solid var(--accent);background:#2b2823;
+    box-shadow:0 14px 36px -10px rgba(38,34,29,.55)}
+  .corner-magnifier.left{left:14px}
+  .corner-magnifier.right{right:14px}
+  .corner-magnifier canvas{display:block;width:100%;height:100%}
+  .corner-magnifier i{position:absolute;background:var(--accent);opacity:.9;pointer-events:none}
+  .corner-magnifier .mag-cross-h{left:50%;top:0;width:2px;height:100%;margin-left:-1px}
+  .corner-magnifier .mag-cross-v{top:50%;left:0;height:2px;width:100%;margin-top:-1px}
+  .corner-magnifier b{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;
+    border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1.5px var(--accent);pointer-events:none}
   .hidden{display:none!important}
   @media (max-width:560px){
     .wrap{padding:14px 12px 4px}
@@ -516,6 +529,7 @@
     <button class="btn ghost close" id="exportCloseBtn" type="button" data-i18n="close">关闭</button>
   </div>
 </div>
+<div class="corner-magnifier hidden" id="cornerMagnifier" aria-hidden="true"><canvas id="magnifierCanvas" width="264" height="264"></canvas><i class="mag-cross-h"></i><i class="mag-cross-v"></i><b></b></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -1259,6 +1273,9 @@ function documentEnhance(d, W, H, brightness, contrast, strength){
 }
 /*FILTER-END*/
 function applyFilter(canvas, page){
+  /* Original means original: perspective-corrected pixels only, no
+     enhancement, flattening, sharpening, brightness or contrast. */
+  if (page.filter === 'original') return canvas;
   var ctx = canvas.getContext('2d', {willReadFrequently:true});
   var W = canvas.width, H = canvas.height;
   var img = ctx.getImageData(0,0,W,H);
@@ -1313,10 +1330,8 @@ function applyFilter(canvas, page){
       v = 0.299*r + 0.587*g + 0.114*b;
       v = clamp((v-128)*contrastF + 128 + bright, 0, 255);
       d[i] = d[i+1] = d[i+2] = v;
-    } else { /* original */
-      d[i]   = clamp((r-128)*contrastF + 128 + bright, 0, 255);
-      d[i+1] = clamp((g-128)*contrastF + 128 + bright, 0, 255);
-      d[i+2] = clamp((b-128)*contrastF + 128 + bright, 0, 255);
+    } else { /* unreachable for original (returned above); keep pixels as-is */
+      d[i] = r; d[i+1] = g; d[i+2] = b;
     }
     d[i+3] = 255;
   }
@@ -1476,14 +1491,43 @@ function pointInQuad(p, q){
   }
   return true;
 }
-function scoreQuad(q, gray, mag, W, H, compArea){
+function scoreQuad(q, gray, mag, W, H, compArea, opts){
   var area = quadArea(q), areaRatio = area/(W*H);
-  if (areaRatio < 0.10 || areaRatio > 0.96) return -1;
+  var minArea = opts && opts.minArea != null ? opts.minArea : 0.10;
+  var maxArea = opts && opts.maxArea != null ? opts.maxArea : 0.96;
+  if (areaRatio < minArea || areaRatio > maxArea) return -1;
   var sides = [], i;
   for (i=0;i<4;i++){
     var a=q[i], b=q[(i+1)%4];
     sides.push(Math.hypot(b.x-a.x, b.y-a.y));
-    if (sides[i] < Math.min(W,H)*0.16) return -1;
+    if (sides[i] < Math.min(W,H)*(opts && opts.minSide != null ? opts.minSide : 0.16)) return -1;
+  }
+  var aspectScore = 1, guideScore = 1;
+  if (opts && opts.aspect){
+    var qr = (sides[0]+sides[2]) / Math.max(1, sides[1]+sides[3]);
+    if (qr < 1.08 || qr > 2.35) return -1; /* a landscape card, even in perspective */
+    var lr = Math.log(qr/opts.aspect) / 0.28;
+    aspectScore = Math.exp(-lr*lr);
+  }
+  if (opts && opts.guide){
+    var qcx=0, qcy=0;
+    for (i=0;i<4;i++){ qcx+=q[i].x/W; qcy+=q[i].y/H; }
+    qcx/=4; qcy/=4;
+    var qw=(sides[0]+sides[2])/2/W, qh=(sides[1]+sides[3])/2/H;
+    var dcx=(qcx-opts.guide.cx)/0.24, dcy=(qcy-opts.guide.cy)/0.24;
+    var dsz=Math.log(Math.max(.05,qw)/opts.guide.w)/0.55;
+    guideScore = Math.exp(-(dcx*dcx+dcy*dcy)*0.7 - dsz*dsz*0.5);
+    /* corners far outside the guide frame (e.g. a finger merged into the
+       blob) are penalised hard: the user was told to fit the card in it */
+    var gx0=opts.guide.cx-opts.guide.w/2-0.06, gx1=opts.guide.cx+opts.guide.w/2+0.06;
+    var gy0=opts.guide.cy-opts.guide.h/2-0.06, gy1=opts.guide.cy+opts.guide.h/2+0.06;
+    var outside=0;
+    for (i=0;i<4;i++){
+      var nx=q[i].x/W, ny=q[i].y/H;
+      outside += Math.max(0, gx0-nx, nx-gx1) + Math.max(0, gy0-ny, ny-gy1);
+    }
+    guideScore *= Math.exp(-outside*7);
+    if (Math.abs(qcx-opts.guide.cx) > 0.42 || Math.abs(qcy-opts.guide.cy) > 0.42) return -1;
   }
   /* rectangularity: corner angles + opposite-side ratios */
   var angDev = 0;
@@ -1523,9 +1567,12 @@ function scoreQuad(q, gray, mag, W, H, compArea){
   var fill = compArea ? Math.min(1, compArea/area) : 0.5;
   var areaScore = areaRatio < 0.22 ? areaRatio/0.22
                 : areaRatio > 0.88 ? Math.max(0, 1-(areaRatio-0.88)/0.08) : 1;
+  if (opts && opts.aspect)
+    return edge*0.26 + contrast*0.14 + rect*0.14 + fill*0.08 + areaScore*0.05 +
+           aspectScore*0.16 + guideScore*0.17;
   return edge*0.34 + contrast*0.24 + rect*0.20 + fill*0.12 + areaScore*0.10;
 }
-function bestQuadFromHull(hull, gray, mag, W, H, compArea){
+function bestQuadFromHull(hull, gray, mag, W, H, compArea, opts){
   var pts = hull, eps = 2;
   while (pts.length > 18 && eps < 80){ pts = simplifyClosed(pts, eps); eps *= 1.6; }
   if (pts.length < 4) return null;
@@ -1542,17 +1589,26 @@ function bestQuadFromHull(hull, gray, mag, W, H, compArea){
   for (var c=b+1;c<n;c++) for (var d=c+1;d<n;d++){
     var q = [pts[a],pts[b],pts[c],pts[d]];
     var area = quadArea(q), ratio = area/(W*H);
-    if (ratio < 0.10 || ratio > 0.96) continue;
+    var loA = opts && opts.minArea != null ? opts.minArea : 0.10;
+    var hiA = opts && opts.maxArea != null ? opts.maxArea : 0.96;
+    if (ratio < loA || ratio > hiA) continue;
     var s0=Math.hypot(q[1].x-q[0].x,q[1].y-q[0].y), s1=Math.hypot(q[2].x-q[1].x,q[2].y-q[1].y),
         s2=Math.hypot(q[3].x-q[2].x,q[3].y-q[2].y), s3=Math.hypot(q[0].x-q[3].x,q[0].y-q[3].y);
-    if (Math.min(s0,s1,s2,s3) < Math.min(W,H)*0.16) continue;
+    if (Math.min(s0,s1,s2,s3) < Math.min(W,H)*(opts && opts.minSide != null ? opts.minSide : 0.16)) continue;
     var opp = Math.min(s0,s2)/Math.max(s0,s2) * Math.min(s1,s3)/Math.max(s1,s3);
-    combos.push({q:q, pre:Math.sqrt(ratio)*0.6 + opp*0.4});
+    var pre = Math.sqrt(ratio)*0.6 + opp*0.4;
+    if (opts && opts.aspect){
+      var qr = (s0+s2)/Math.max(1, s1+s3);
+      if (qr < 1.0 || qr > 2.6) continue;
+      var lr = Math.log(qr/opts.aspect)/0.35;
+      pre = pre*0.55 + Math.exp(-lr*lr)*0.45;
+    }
+    combos.push({q:q, pre:pre});
   }
   combos.sort(function(p,r){ return r.pre-p.pre; });
   var best = null, bestScore = -1;
   for (var k=0;k<Math.min(40, combos.length);k++){
-    var sc = scoreQuad(combos[k].q, gray, mag, W, H, compArea);
+    var sc = scoreQuad(combos[k].q, gray, mag, W, H, compArea, opts);
     if (sc > bestScore){ bestScore = sc; best = combos[k].q; }
   }
   return best ? {quad:best, score:bestScore} : null;
@@ -1618,7 +1674,7 @@ function refineQuad(q, mag, W, H){
   }
   return out;
 }
-function detectQuadFromGray(grayIn, W, H){
+function detectQuadFromGray(grayIn, W, H, opts){
   var gray = boxBlurGray(boxBlurGray(grayIn, W, H), W, H);
   var mag = sobelMag(gray, W, H);
   var hist = new Array(256).fill(0), i;
@@ -1630,11 +1686,15 @@ function detectQuadFromGray(grayIn, W, H){
     if (!comp) return;
     var ratio = comp.cells.length/(W*H);
     if (ratio < minRatio || ratio > 0.97) return;
-    if (comp.x1-comp.x0 < W*0.25 || comp.y1-comp.y0 < H*0.25) return;
+    var minBW = opts && opts.minBoxW != null ? opts.minBoxW : 0.25;
+    var minBH = opts && opts.minBoxH != null ? opts.minBoxH : 0.25;
+    if (comp.x1-comp.x0 < W*minBW || comp.y1-comp.y0 < H*minBH) return;
     candidates.push({comp:comp, kind:kind});
   }
   var thrSet = [otsu, otsu-28, otsu+28,
                 percentileOf(gray, 0.62), percentileOf(gray, 0.45)];
+  if (opts && opts.aspect)
+    thrSet = thrSet.concat([percentileOf(gray, 0.75), percentileOf(gray, 0.35)]);
   var seenThr = {};
   thrSet.forEach(function(thr){
     thr = Math.round(Math.max(20, Math.min(240, thr)));
@@ -1644,10 +1704,16 @@ function detectQuadFromGray(grayIn, W, H){
     for (var j=0;j<W*H;j++){
       if (gray[j] > thr) bright[j] = 1; else dark[j] = 1;
     }
-    addMask(bright, 'bright', 0.08);
-    if (thr === otsu) addMask(dark, 'dark', 0.08);
+    if (opts && opts.aspect){
+      /* dilate once to bridge glare spots / printed text splitting the card */
+      addMask(dilateMask(bright, W, H), 'bright', 0.05);
+      addMask(dilateMask(dark, W, H), 'dark', 0.05);
+    } else {
+      addMask(bright, 'bright', 0.08);
+      if (thr === otsu) addMask(dark, 'dark', 0.08);
+    }
   });
-  [0.90, 0.95, 0.98].forEach(function(q){
+  (opts && opts.aspect ? [0.85, 0.90, 0.95, 0.98] : [0.90, 0.95, 0.98]).forEach(function(q){
     var thr = Math.max(28, percentileOf(mag, q));
     var em = new Uint8Array(W*H);
     for (var j=0;j<W*H;j++) if (mag[j] > thr) em[j] = 1;
@@ -1673,11 +1739,11 @@ function detectQuadFromGray(grayIn, W, H){
     if (pts.length < 4) return;
     var hull = convexHull(pts);
     var compArea = cand.kind === 'edge' ? 0 : cells.length;
-    var found = bestQuadFromHull(hull, gray, mag, W, H, compArea);
+    var found = bestQuadFromHull(hull, gray, mag, W, H, compArea, opts);
     if (found && (!best || found.score > best.score))
       best = {quad:found.quad, score:found.score, kind:cand.kind};
   });
-  if (!best || best.score < 0.40) return null;
+  if (!best || best.score < (opts && opts.minScore != null ? opts.minScore : 0.40)) return null;
   var ordered = orderQuad(refineQuad(orderQuad(best.quad), mag, W, H));
   return {
     corners: ordered.map(function(p){
@@ -1689,7 +1755,7 @@ function detectQuadFromGray(grayIn, W, H){
   };
 }
 /*DETECT-END*/
-function detectCorners(page){
+function detectCorners(page, idCard){
   var src = sourcePixels(page);
   if (!src) return null;
   var W = 360, H = Math.max(60, Math.round(360 * src.h / src.w));
@@ -1702,12 +1768,34 @@ function detectCorners(page){
   var gray = new Float32Array(W*H);
   for (var i=0;i<W*H;i++)
     gray[i] = 0.299*d[i*4] + 0.587*d[i*4+1] + 0.114*d[i*4+2];
-  var found = detectQuadFromGray(gray, W, H);
-  return found ? found.corners : null;
+  if (!idCard){
+    var found = detectQuadFromGray(gray, W, H);
+    return found ? found.corners : null;
+  }
+  /* ID card: small landscape card, often glare / dark desk / held in hand.
+     Constrain aspect to ~1.586, prefer quads near the guide frame, and
+     fall back to the guide frame itself instead of a wild guess. */
+  var guide = idCardGuideCorners(src.w, src.h);
+  var gw = guide[1].x - guide[0].x, gh = guide[3].y - guide[0].y;
+  var opts = {aspect:1.586, minArea:0.06, maxArea:0.92, minSide:0.12,
+              minBoxW:0.30, minBoxH:0.16, minScore:0.60,
+              guide:{cx:0.5, cy:0.46, w:gw, h:gh}};
+  var hit = detectQuadFromGray(gray, W, H, opts);
+  if (hit && hit.confidence >= 0.60) return hit.corners;
+  return guide;
+}
+/* guide frame position in normalized photo coordinates: the on-screen
+   landscape frame is ~92% of the preview width, centred slightly high */
+function idCardGuideCorners(srcW, srcH){
+  var gw = 0.88;
+  var gh = gw * (srcW/srcH) / 1.586;
+  gh = Math.min(gh, 0.72);
+  var x0 = (1-gw)/2, y0 = Math.max(0.04, 0.46 - gh/2);
+  return [{x:x0,y:y0},{x:x0+gw,y:y0},{x:x0+gw,y:y0+gh},{x:x0,y:y0+gh}];
 }
 
 /* ================= import ================= */
-function fileToPage(file){
+function fileToPage(file, idCard){
   return new Promise(function(resolve, reject){
     var url = URL.createObjectURL(file);
     var img = new Image();
@@ -1726,7 +1814,9 @@ function fileToPage(file){
         id: uid(),
         dataUrl: canvas.toDataURL('image/jpeg', 0.92),
         corners: defaultCorners(),
-        filter: 'enhance', brightness: 0, contrast: 0, rotation: 0, order: pages.length,
+        /* ID photos carry colour information: default to original, user can switch */
+        filter: idCard ? 'original' : 'enhance',
+        brightness: 0, contrast: 0, rotation: 0, order: pages.length,
         enhanceStrength: 100, ocrText: '', kind: 'page'
       };
       imgCache[page.id] = img;
@@ -1734,7 +1824,7 @@ function fileToPage(file){
       loadImage(page.dataUrl).then(function(small){
         imgCache[page.id] = small;
         var found = null;
-        try { found = detectCorners(page); } catch(e){}
+        try { found = detectCorners(page, idCard); } catch(e){}
         if (found) page.corners = found;
         resolve(page);
       }, function(){ resolve(page); });
@@ -1820,8 +1910,8 @@ function enterIdCardAdjust(page, step, returnToMerge){
 function handleIdCardFile(file){
   var step = idCardStep === 2 ? 2 : 1;
   toast(t('importing', {n: 1}), 60000);
-  fileToPage(file).then(function(page){
-    /* fileToPage already ran full corner detection; the adjust step shows
+  fileToPage(file, true).then(function(page){
+    /* fileToPage already ran card-specific corner detection; the adjust step shows
        the frame with live perspective-corrected preview below it. */
     if (step === 2) idCardBackPage = page; else idCardFrontPage = page;
     enterIdCardAdjust(page, step, false);
@@ -2050,6 +2140,41 @@ function updateQuad(page){
     el.style.top = (page.corners[i].y*100) + '%';
   });
 }
+var magnifierRaf = 0;
+function updateMagnifier(page, i){
+  var mag = $('cornerMagnifier');
+  if (!mag) return;
+  var src = sourcePixels(page);
+  if (!src) return;
+  var c = page.corners[i];
+  /* opposite top corner from the finger, so the hand never covers it */
+  mag.classList.toggle('right', c.x < 0.5);
+  mag.classList.toggle('left', c.x >= 0.5);
+  mag.classList.remove('hidden');
+  if (magnifierRaf) return;
+  magnifierRaf = requestAnimationFrame(function(){
+    magnifierRaf = 0;
+    var stage = $('editorStage');
+    var rect = stage.getBoundingClientRect();
+    var dispScale = rect.width / src.w;         /* screen px per source px */
+    var zoom = 2.5;
+    var crop = 132 / (zoom * Math.max(0.05, dispScale)); /* source px across */
+    crop = Math.max(40, Math.min(crop, Math.max(src.w, src.h)));
+    var cx = c.x * src.w, cy = c.y * src.h;
+    var canvas = $('magnifierCanvas');
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#2b2823';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(src.canvas, cx-crop/2, cy-crop/2, crop, crop,
+                  0, 0, canvas.width, canvas.height);
+  });
+}
+function hideMagnifier(){
+  if (magnifierRaf){ cancelAnimationFrame(magnifierRaf); magnifierRaf = 0; }
+  var mag = $('cornerMagnifier');
+  if (mag) mag.classList.add('hidden');
+}
 function startDrag(ev, page, i){
   ev.preventDefault();
   var dragSnap = makeUndoSnapshot();
@@ -2058,6 +2183,7 @@ function startDrag(ev, page, i){
   var handle = handleEls[i];
   var lastPreview = 0;
   try { handle.setPointerCapture(ev.pointerId); } catch(e){}
+  updateMagnifier(page, i);
   function move(e){
     var rect = stage.getBoundingClientRect();
     page.corners[i] = {
@@ -2065,10 +2191,12 @@ function startDrag(ev, page, i){
       y: clamp((e.clientY - rect.top) / rect.height, .005, .995)
     };
     updateQuad(page);
+    updateMagnifier(page, i);
     var now = Date.now();
     if (now - lastPreview > 130){ lastPreview = now; renderResult(page, 640); }
   }
   function up(){
+    hideMagnifier();
     if (JSON.stringify(page.corners) !== dragStart) pushUndoSnapshot(dragSnap);
     handle.removeEventListener('pointermove', move);
     handle.removeEventListener('pointerup', up);
@@ -2103,6 +2231,13 @@ function syncFilterUI(page){
   $('enhanceRange').value = es;
   $('enhanceOut').textContent = es + '%';
   $('enhanceRange').disabled = page.filter !== 'enhance';
+  var locked = page.kind === 'idcard'; /* sides already rendered as previewed; no double-processing */
+  $('brightnessRange').disabled = locked || page.filter === 'original';
+  $('contrastRange').disabled = locked || page.filter === 'original';
+  if (locked) $('enhanceRange').disabled = true;
+  Array.prototype.forEach.call($('filterSeg').children, function(btn){
+    btn.disabled = locked;
+  });
 }
 function renderResult(page, maxDim){
   var canvas = renderPageCanvas(page, maxDim || 1100,
@@ -2985,7 +3120,7 @@ $('ocrCopyBtn').addEventListener('click', function(){
 $('autoBtn').addEventListener('click', function(){
   var page = currentPage(); if (!page) return;
   var found = null;
-  try { found = detectCorners(page); } catch(e){}
+  try { found = detectCorners(page, idCardMode || page.kind === 'idcard-side'); } catch(e){}
   if (found){
     pushUndo();
     page.corners = found;
