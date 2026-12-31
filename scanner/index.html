@@ -278,6 +278,50 @@
     .pages-grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
     .bottombar .btn{font-size:15px;padding:9px 6px}
   }
+
+  /* ---------- app layout: fixed viewport, no page scroll ---------- */
+  html,body{height:100%}
+  body{height:100dvh;overflow:hidden;display:flex;flex-direction:column}
+  .wrap{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;
+    padding:calc(10px + env(safe-area-inset-top,0px)) 14px 8px}
+  .statusbar{flex:none}
+  .tabs{order:10;flex:none;margin:8px 0 calc(2px + env(safe-area-inset-bottom,0px));
+    background:rgba(255,253,249,.88);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border:1px solid var(--line);border-radius:16px;padding:4px;box-shadow:0 8px 24px -14px rgba(60,50,30,.4)}
+  .tabs button{min-height:48px;border-radius:12px}
+  #docsSection{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+  .empty{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;justify-content:center}
+  #appSections{flex:1;min-height:0;display:flex;flex-direction:column}
+  #appSections.hidden{display:none!important}
+  .doc-head{flex:none}
+  #editorCard{flex:1;min-height:0;display:flex;flex-direction:column;margin-bottom:0}
+  #editorCard .editor-stage{flex:1;min-height:0;max-height:none;width:100%}
+  #editorCard .toolbar{flex:none}
+  #editorCard .editor-tip{display:none}
+  .foot-note{display:none}
+  /* filter / pages / OCR become slide-up sheets */
+  #filterCard,#pagesCard,#ocrCard{
+    position:fixed;left:0;right:0;bottom:0;z-index:45;margin:0;
+    max-height:78dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    border-radius:22px 22px 0 0;border-bottom:none;
+    padding-bottom:calc(18px + env(safe-area-inset-bottom,0px));
+    transform:translateY(105%);transition:transform .28s ease;
+    box-shadow:0 -16px 44px -16px rgba(38,34,29,.45)}
+  #filterCard.sheet-open,#pagesCard.sheet-open,#ocrCard.sheet-open{transform:translateY(0)}
+  #filterCard::before,#pagesCard::before,#ocrCard::before{content:"";display:block;
+    width:42px;height:5px;border-radius:3px;background:var(--line2);margin:0 auto 10px}
+  .sheet-scrim{position:fixed;inset:0;z-index:44;background:rgba(38,34,29,.4)}
+  /* edit tool strip above bottom bar */
+  .edit-tools{flex:none;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+  .edit-tools button{min-height:48px;border-radius:13px;border:1px solid var(--line);
+    background:rgba(255,253,249,.9);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+    font-size:15px;font-weight:600;color:var(--ink)}
+  .edit-tools button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .bottombar{position:static;flex:none;background:transparent;border-top:none;
+    padding:10px 0 calc(4px + env(safe-area-inset-bottom,0px))}
+  .bottombar .inner{max-width:none}
+  #idCardMergeCard{flex:1;min-height:0;overflow-y:auto}
+  .result-box canvas{max-height:44dvh;width:auto;max-width:100%;margin:0 auto;display:block}
   @media (prefers-reduced-motion:reduce){
     html{scroll-behavior:auto}
     .toast{transition:none}
@@ -393,6 +437,12 @@
       <p class="editor-tip" data-i18n="editorTip">自动框选会找纸张轮廓，背景杂乱或纸张与桌面颜色接近时可能不准，手动拖圆点即可。</p>
     </section>
 
+
+    <div class="edit-tools" id="editTools">
+      <button type="button" data-sheet="filterCard" data-i18n="filtersTitle">滤镜与效果</button>
+      <button type="button" data-sheet="pagesCard" data-i18n="pagesTitle">全部页面</button>
+      <button type="button" data-sheet="ocrCard" data-i18n="ocrTitle">识别文字（OCR）</button>
+    </div>
     <!-- filter + result -->
     <section class="card" id="filterCard">
       <div class="card-head">
@@ -1262,7 +1312,7 @@ function documentEnhance(d, W, H, brightness, contrast, strength){
      and sensor noise stay untouched, soft knee + overshoot cap so text
      edges go crisp without white halo. Amount scales with strength. */
   var orig = new Uint8ClampedArray(d);
-  var amt = 0.95*sF, thresh = 5, cap = 30;
+  var amt = 0.85*sF, thresh = 5, cap = 16;
   for (y=1;y<H-1;y++){
     for (x=1;x<W-1;x++){
       var oo = (y*W+x)*4;
@@ -2076,6 +2126,8 @@ function renderAll(){
   $('docsSection').classList.toggle('hidden', view !== 'docs');
   $('appSections').classList.toggle('hidden', view !== 'edit');
   document.querySelector('.bottombar').classList.toggle('hidden', view !== 'edit' || idCardMode);
+  var et=$('editTools'); if(et) et.classList.toggle('hidden', view !== 'edit' || idCardMode);
+  if ((view !== 'edit' || idCardMode) && window.__closeDocSheets) window.__closeDocSheets();
   syncIdCardUI();
   $('exportBtn').disabled = !has;
   if (view === 'docs') renderDocs();
@@ -2114,7 +2166,7 @@ function renderEditor(page){
   canvas.height = Math.round(dispW * src.h / src.w);
   canvas.getContext('2d').drawImage(src.canvas, 0, 0, canvas.width, canvas.height);
   /* size stage to image aspect, capped by CSS max-height */
-  var maxH = Math.min(window.innerHeight * 0.62, 720);
+  var maxH = Math.max(220, stage.parentElement.clientHeight - 150);
   var pad = getComputedStyle(stage.parentElement);
   var stageW = stage.parentElement.clientWidth
     - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight);
@@ -3264,6 +3316,34 @@ loadAll().then(function(data){
   view = 'new';   /* always open on the new-scan page */
   renderAll();
 }).catch(function(){});
+
+/* ---------- app layout: slide-up sheets for filter/pages/OCR ---------- */
+(function(){
+  var scrim = document.createElement('div');
+  scrim.className = 'sheet-scrim hidden';
+  document.body.appendChild(scrim);
+  var openId = null;
+  function closeSheets(){
+    ['filterCard','pagesCard','ocrCard'].forEach(function(id){
+      var el = document.getElementById(id);
+      if (el) el.classList.remove('sheet-open');
+    });
+    document.querySelectorAll('#editTools button').forEach(function(b){ b.classList.remove('on'); });
+    scrim.classList.add('hidden');
+    openId = null;
+  }
+  scrim.addEventListener('click', closeSheets);
+  document.querySelectorAll('#editTools button').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var id = btn.getAttribute('data-sheet');
+      if (openId === id){ closeSheets(); return; }
+      closeSheets();
+      var el = document.getElementById(id);
+      if (el){ el.classList.add('sheet-open'); btn.classList.add('on'); scrim.classList.remove('hidden'); openId = id; }
+    });
+  });
+  window.__closeDocSheets = closeSheets;
+})();
 })();
 </script>
 </body>
