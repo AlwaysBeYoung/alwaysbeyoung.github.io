@@ -308,7 +308,7 @@
         <span class="sub" id="resultMeta"></span>
       </div>
       <div class="segmented" id="filterSeg" role="tablist" data-i18n-aria="filtersTitle" aria-label="滤镜">
-        <button type="button" data-filter="enhance" data-i18n="fEnhance">增亮</button>
+        <button type="button" data-filter="enhance" data-i18n="fEnhance">文档增强</button>
         <button type="button" data-filter="bw" data-i18n="fBw">黑白文档</button>
         <button type="button" data-filter="gray" data-i18n="fGray">灰度</button>
         <button type="button" data-filter="original" data-i18n="fOriginal">原图</button>
@@ -431,7 +431,7 @@ var STRINGS = {
     step1:'拍照 / 选图', step2:'调四角', step3:'选滤镜', step4:'导出 PDF',
     editorSub:'拖动圆点对准纸张四角',
     editorTip:'自动框选会找纸张轮廓，背景杂乱或纸张与桌面颜色接近时可能不准，手动拖圆点即可。',
-    filtersTitle:'滤镜与效果', fEnhance:'增亮', fBw:'黑白文档', fGray:'灰度', fOriginal:'原图',
+    filtersTitle:'滤镜与效果', fEnhance:'文档增强', fBw:'黑白文档', fGray:'灰度', fOriginal:'原图',
     brightness:'亮度', contrast:'对比度', resultAria:'校正后的页面预览',
     pagesTitle:'全部页面',
     pagesTip:'点缩略图切换编辑；左右箭头调整顺序，导出 PDF 按此顺序排页。',
@@ -492,7 +492,7 @@ var STRINGS = {
     step1:'Photo / pick', step2:'Crop', step3:'Filter', step4:'Export PDF',
     editorSub:'Drag the dots to the corners of the page',
     editorTip:'Auto-detect looks for the page outline; with a busy background or a page that blends into the desk it may miss — just drag the dots.',
-    filtersTitle:'Filters & adjustments', fEnhance:'Enhance', fBw:'B&W document', fGray:'Grayscale', fOriginal:'Original',
+    filtersTitle:'Filters & adjustments', fEnhance:'Document', fBw:'B&W document', fGray:'Grayscale', fOriginal:'Original',
     brightness:'Brightness', contrast:'Contrast', resultAria:'Preview of the corrected page',
     pagesTitle:'All pages',
     pagesTip:'Tap a thumbnail to edit it; use the arrows to reorder — the PDF follows that order.',
@@ -553,7 +553,7 @@ var STRINGS = {
     step1:'Fotografía / elige', step2:'Recorta', step3:'Filtro', step4:'Exportar PDF',
     editorSub:'Arrastra los puntos hasta las esquinas de la hoja',
     editorTip:'La detección automática busca el contorno de la hoja; si el fondo es confuso o la hoja se parece a la mesa, puede fallar: ajusta los puntos a mano.',
-    filtersTitle:'Filtros y ajustes', fEnhance:'Mejorar', fBw:'Blanco y negro', fGray:'Escala de grises', fOriginal:'Original',
+    filtersTitle:'Filtros y ajustes', fEnhance:'Documento', fBw:'Blanco y negro', fGray:'Escala de grises', fOriginal:'Original',
     brightness:'Brillo', contrast:'Contraste', resultAria:'Vista previa de la página corregida',
     pagesTitle:'Todas las páginas',
     pagesTip:'Toca una miniatura para editarla; usa las flechas para cambiar el orden, el PDF seguirá ese orden.',
@@ -903,6 +903,96 @@ function warpPage(page, maxDim){
 }
 
 /* ================= filters ================= */
+/*FILTER-BEGIN*/
+/* Document enhancement ("magic color"): estimate the paper background with a
+   coarse per-channel high-percentile grid, divide it out so shadows and
+   uneven lighting flatten to white, then stretch levels so text goes black
+   and near-white noise clips to pure white. Colour (stamps, highlights) is
+   preserved because each channel is normalised by its own background. */
+function documentEnhance(d, W, H, brightness, contrast){
+  var cell = Math.max(16, Math.round(Math.max(W,H)/42));
+  var gw = Math.ceil(W/cell), gh = Math.ceil(H/cell);
+  var bg = new Float32Array(gw*gh*3);
+  var x, y, i, c;
+  /* per-cell 92nd percentile per channel via histograms */
+  var hist = new Uint32Array(gw*gh*3*256);
+  for (y=0;y<H;y+=2){
+    var gy = Math.min(gh-1, (y/cell)|0);
+    for (x=0;x<W;x+=2){
+      var gx = Math.min(gw-1, (x/cell)|0);
+      var base = ((gy*gw+gx)*3)*256, o = (y*W+x)*4;
+      hist[base + d[o]]++;
+      hist[base + 256 + d[o+1]]++;
+      hist[base + 512 + d[o+2]]++;
+    }
+  }
+  for (i=0;i<gw*gh;i++){
+    for (c=0;c<3;c++){
+      var total = 0, base2 = (i*3+c)*256;
+      for (var v0=0;v0<256;v0++) total += hist[base2+v0];
+      var need = total*0.92, acc = 0, val = 255;
+      for (var v1=0;v1<256;v1++){ acc += hist[base2+v1]; if (acc >= need){ val = v1; break; } }
+      bg[i*3+c] = Math.max(40, val);
+    }
+  }
+  hist = null;
+  /* smooth the background grid (two box passes) so cell seams disappear */
+  for (var pass=0;pass<2;pass++){
+    var src = bg.slice();
+    for (y=0;y<gh;y++) for (x=0;x<gw;x++) for (c=0;c<3;c++){
+      var sum=0,cnt=0;
+      for (var dy=-1;dy<=1;dy++) for (var dx=-1;dx<=1;dx++){
+        var xx=x+dx, yy=y+dy;
+        if (xx<0||yy<0||xx>=gw||yy>=gh) continue;
+        sum += src[(yy*gw+xx)*3+c]; cnt++;
+      }
+      bg[(y*gw+x)*3+c] = sum/cnt;
+    }
+  }
+  var bright = brightness*1.2, contrastF = 1 + contrast/100;
+  var lo = 26, hi = 238; /* levels: <=lo black, >=hi white */
+  var lut = new Float32Array(512);
+  for (i=0;i<512;i++){
+    var lv = (i-lo) * 255/(hi-lo);
+    lv = 255 * Math.pow(clamp(lv,0,255)/255, 1.18);
+    lut[i] = clamp((lv-128)*contrastF + 128 + bright, 0, 255);
+  }
+  for (y=0;y<H;y++){
+    var fy = clamp((y+0.5)/cell - 0.5, 0, gh-1);
+    var y0 = Math.floor(fy), y1 = Math.min(gh-1, y0+1), ty = fy-y0;
+    for (x=0;x<W;x++){
+      var fx = clamp((x+0.5)/cell - 0.5, 0, gw-1);
+      var x0 = Math.floor(fx), x1 = Math.min(gw-1, x0+1), tx = fx-x0;
+      var o2 = (y*W+x)*4, out = [0,0,0];
+      for (c=0;c<3;c++){
+        var b00=bg[(y0*gw+x0)*3+c], b10=bg[(y0*gw+x1)*3+c],
+            b01=bg[(y1*gw+x0)*3+c], b11=bg[(y1*gw+x1)*3+c];
+        var bgr = (b00*(1-tx)+b10*tx)*(1-ty) + (b01*(1-tx)+b11*tx)*ty;
+        var v = 255 * d[o2+c] / Math.max(40, bgr);
+        out[c] = lut[v > 511 ? 511 : (v < 0 ? 0 : Math.round(v))];
+      }
+      /* gentle saturation lift so stamps/highlights keep their colour */
+      var avg = (out[0]+out[1]+out[2])/3;
+      if (avg < 245){
+        for (c=0;c<3;c++) out[c] = clamp(avg + (out[c]-avg)*1.18, 0, 255);
+      }
+      d[o2]=out[0]; d[o2+1]=out[1]; d[o2+2]=out[2]; d[o2+3]=255;
+    }
+  }
+  /* unsharp mask for crisp text edges */
+  var orig = new Uint8ClampedArray(d);
+  var amt = 0.38;
+  for (y=1;y<H-1;y++){
+    for (x=1;x<W-1;x++){
+      var oo = (y*W+x)*4;
+      for (c=0;c<3;c++){
+        var blur = (orig[oo-W*4+c]+orig[oo+W*4+c]+orig[oo-4+c]+orig[oo+4+c])/4;
+        d[oo+c] = clamp(orig[oo+c] + (orig[oo+c]-blur)*amt, 0, 255);
+      }
+    }
+  }
+}
+/*FILTER-END*/
 function applyFilter(canvas, page){
   var ctx = canvas.getContext('2d', {willReadFrequently:true});
   var W = canvas.width, H = canvas.height;
@@ -947,21 +1037,17 @@ function applyFilter(canvas, page){
     return canvas;
   }
 
+  if (page.filter === 'enhance'){
+    documentEnhance(d, W, H, page.brightness, page.contrast);
+    ctx.putImageData(img,0,0);
+    return canvas;
+  }
   for (i=0;i<d.length;i+=4){
     r = d[i]; g = d[i+1]; b = d[i+2];
     if (page.filter === 'gray'){
       v = 0.299*r + 0.587*g + 0.114*b;
       v = clamp((v-128)*contrastF + 128 + bright, 0, 255);
       d[i] = d[i+1] = d[i+2] = v;
-    } else if (page.filter === 'enhance'){
-      r = Math.pow(r/255, 0.88)*255;
-      g = Math.pow(g/255, 0.88)*255;
-      b = Math.pow(b/255, 0.88)*255;
-      var avg = (r+g+b)/3;
-      r = avg + (r-avg)*1.1; g = avg + (g-avg)*1.1; b = avg + (b-avg)*1.1;
-      d[i]   = clamp((r-128)*(contrastF*1.04) + 128 + bright + 6, 0, 255);
-      d[i+1] = clamp((g-128)*(contrastF*1.04) + 128 + bright + 6, 0, 255);
-      d[i+2] = clamp((b-128)*(contrastF*1.04) + 128 + bright + 6, 0, 255);
     } else { /* original */
       d[i]   = clamp((r-128)*contrastF + 128 + bright, 0, 255);
       d[i+1] = clamp((g-128)*contrastF + 128 + bright, 0, 255);
