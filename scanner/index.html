@@ -176,6 +176,37 @@
   .sheet .btn.disabled{opacity:.45;pointer-events:none}
   .sheet .close{width:100%;margin-top:10px}
 
+  /* ---------- tabs & docs ---------- */
+  .tabs{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:var(--surface2);border-radius:12px;padding:3px;margin-bottom:16px}
+  .tabs button{border-radius:9px;font-size:15px;padding:9px 2px;color:var(--muted);min-height:42px;font-weight:500}
+  .tabs button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 4px rgba(60,50,30,.16);font-weight:600}
+  .docs-empty{border:1.5px dashed var(--line2);border-radius:20px;background:var(--surface);padding:44px 24px;text-align:center;color:var(--muted);font-size:15px}
+  .doc-list{display:flex;flex-direction:column;gap:12px}
+  .doc-card{display:flex;gap:14px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px;text-align:left;width:100%}
+  .doc-cover{width:58px;height:76px;flex:none;border-radius:8px;background:var(--surface2);border:1px solid var(--line);overflow:hidden;display:grid;place-items:center;color:var(--faint);font-size:12px}
+  .doc-cover img{width:100%;height:100%;object-fit:cover}
+  .doc-meta{flex:1;min-width:0}
+  .doc-name{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .doc-sub{font-size:13px;color:var(--muted);margin-top:3px}
+  .doc-ops{display:flex;flex:none}
+  .doc-head{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+  .doc-head .doc-title{flex:1;min-width:0;font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* ---------- camera guide ---------- */
+  .camera-overlay{position:fixed;inset:0;z-index:50;background:#14120f;display:flex;flex-direction:column}
+  .camera-stage{position:relative;flex:1;overflow:hidden}
+  .camera-stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .camera-guide{position:absolute;left:7%;right:7%;top:9%;bottom:9%;border:2px solid rgba(255,255,255,.85);border-radius:14px;box-shadow:0 0 0 9999px rgba(10,9,7,.45);transition:border-color .25s;pointer-events:none}
+  .camera-guide::before,.camera-guide::after{content:"";position:absolute;width:34px;height:34px;border:4px solid #fff;border-radius:4px}
+  .camera-guide::before{left:-4px;top:-4px;border-right:0;border-bottom:0}
+  .camera-guide::after{right:-4px;bottom:-4px;border-left:0;border-top:0}
+  .camera-guide.aligned{border-color:#3ecf8e}
+  .camera-guide.aligned::before,.camera-guide.aligned::after{border-color:#3ecf8e}
+  .camera-hint{position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 14px);text-align:center;color:#fff;font-size:15px;font-weight:500;text-shadow:0 1px 8px rgba(0,0,0,.7);padding:0 20px;pointer-events:none}
+  .camera-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px calc(18px + env(safe-area-inset-bottom,0px));background:#14120f}
+  .camera-bar .btn{background:rgba(255,255,255,.12);border-color:transparent;color:#fff}
+  .shutter{width:72px;height:72px;flex:none;border-radius:50%;background:#fff;border:5px solid rgba(255,255,255,.45);padding:0;min-height:72px}
+  .shutter:active{background:#d9f2e4}
   .hidden{display:none!important}
   @media (max-width:560px){
     .wrap{padding:14px 12px 4px}
@@ -207,7 +238,18 @@
     </div>
   </div>
 
-  <!-- empty state -->
+  <nav class="tabs" id="mainTabs" role="tablist">
+    <button type="button" id="tabNew" data-i18n="tabNew">新建</button>
+    <button type="button" id="tabDocs" data-i18n="tabDocs">文档</button>
+  </nav>
+
+  <!-- document list -->
+  <section id="docsSection" class="hidden">
+    <div class="doc-list" id="docList"></div>
+    <div class="docs-empty hidden" id="docsEmpty" data-i18n="docsEmpty">还没有保存的文档，扫一份就会出现在这里。</div>
+  </section>
+
+  <!-- empty state / new scan -->
   <section class="empty" id="emptyState">
     <svg class="doc" viewBox="0 0 76 96" fill="none" aria-hidden="true">
       <rect x="6" y="4" width="58" height="84" rx="5" fill="#fff" stroke="#d8cfbc" stroke-width="1.6"/>
@@ -233,6 +275,11 @@
   </section>
 
   <div id="appSections" class="hidden">
+    <div class="doc-head">
+      <button class="btn small ghost" id="backDocsBtn" type="button"></button>
+      <div class="doc-title" id="docTitle"></div>
+      <button class="btn small ghost" id="renameDocBtn" type="button"></button>
+    </div>
 
     <!-- editor -->
     <section class="card" id="editorCard">
@@ -324,6 +371,19 @@
 <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden">
 <input type="file" id="galleryInput" accept="image/*" multiple class="hidden">
 
+<div class="camera-overlay hidden" id="cameraOverlay" role="dialog" aria-modal="true">
+  <div class="camera-stage">
+    <video id="cameraVideo" autoplay playsinline muted></video>
+    <div class="camera-guide" id="cameraGuide"></div>
+    <div class="camera-hint" id="cameraHint"></div>
+  </div>
+  <div class="camera-bar">
+    <button class="btn" id="cameraCancelBtn" type="button" data-i18n="cancel">取消</button>
+    <button class="shutter" id="cameraShootBtn" type="button" data-i18n-aria="shoot" aria-label="拍照"></button>
+    <button class="btn" id="cameraSystemBtn" type="button" data-i18n="systemCamera">系统相机</button>
+  </div>
+</div>
+
 <div class="sheet-backdrop hidden" id="exportSheet" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
   <div class="sheet">
     <h2 id="exportTitle" data-i18n="exportTitle">导出 PDF</h2>
@@ -414,6 +474,14 @@ var STRINGS = {
     copied:'文字已复制',
     autoOk:'已自动框选，不准的话拖圆点微调',
     autoFail:'没找到清晰的纸张边缘，请手动拖四个圆点对准纸角',
+    tabNew:'新建', tabDocs:'文档', docsEmpty:'还没有保存的文档，扫一份就会出现在这里。',
+    docPages:'{n} 页', docEdited:'编辑于 {date}', rename:'重命名', deleteDoc:'删除文档',
+    confirmDeleteDoc:'确认删除', docDeleted:'文档已删除', docRenamed:'已重命名',
+    renamePrompt:'文档名称', untitledDoc:'未命名文档', defaultDocName:'扫描 {date}',
+    backDocs:'文档', openDoc:'打开 {name}',
+    cameraHint:'把纸张放进框里，四角对齐框线', cameraAligned:'已对齐，可以拍了',
+    cancel:'取消', shoot:'拍照', systemCamera:'系统相机',
+    cameraFallback:'打不开实时预览，已切换到系统相机',
     filePrefix:'扫描_'
   },
   en: {
@@ -467,6 +535,14 @@ var STRINGS = {
     copied:'Text copied',
     autoOk:'Frame detected — drag the dots if it is not exact',
     autoFail:'No clear page edge found — drag the four dots to the page corners',
+    tabNew:'New', tabDocs:'Documents', docsEmpty:'No saved documents yet — scan one and it will appear here.',
+    docPages:'{n} pages', docEdited:'Edited {date}', rename:'Rename', deleteDoc:'Delete document',
+    confirmDeleteDoc:'Confirm delete', docDeleted:'Document deleted', docRenamed:'Renamed',
+    renamePrompt:'Document name', untitledDoc:'Untitled document', defaultDocName:'Scan {date}',
+    backDocs:'Documents', openDoc:'Open {name}',
+    cameraHint:'Fit the page inside the frame, corners on the lines', cameraAligned:'Aligned — ready to shoot',
+    cancel:'Cancel', shoot:'Take photo', systemCamera:'System camera',
+    cameraFallback:'Live preview unavailable — switched to the system camera',
     filePrefix:'scan_'
   },
   es: {
@@ -520,6 +596,14 @@ var STRINGS = {
     copied:'Texto copiado',
     autoOk:'Marco detectado; si no es exacto, ajusta los puntos',
     autoFail:'No se encontró un borde claro; arrastra los cuatro puntos hasta las esquinas de la hoja',
+    tabNew:'Nuevo', tabDocs:'Documentos', docsEmpty:'Aún no hay documentos guardados; escanea uno y aparecerá aquí.',
+    docPages:'{n} páginas', docEdited:'Editado el {date}', rename:'Renombrar', deleteDoc:'Eliminar documento',
+    confirmDeleteDoc:'Confirmar borrado', docDeleted:'Documento eliminado', docRenamed:'Renombrado',
+    renamePrompt:'Nombre del documento', untitledDoc:'Documento sin título', defaultDocName:'Escaneo {date}',
+    backDocs:'Documentos', openDoc:'Abrir {name}',
+    cameraHint:'Encaja la hoja en el marco, esquinas en las líneas', cameraAligned:'Alineado, listo para disparar',
+    cancel:'Cancelar', shoot:'Hacer foto', systemCamera:'Cámara del sistema',
+    cameraFallback:'Vista previa no disponible; se ha cambiado a la cámara del sistema',
     filePrefix:'escaneo_'
   }
 };
@@ -566,6 +650,9 @@ function applyLang(){
   setBtn('downloadBtn','download',t('directDownload'));
   setBtn('ocrBtn','text',t('ocrCurrent'));
   setBtn('ocrCopyBtn','copy',t('copyText'));
+  setBtn('backDocsBtn','left',t('backDocs'));
+  document.getElementById('renameDocBtn').textContent = t('rename');
+  document.getElementById('cameraHint').textContent = cameraAligned ? t('cameraAligned') : t('cameraHint');
 }
 document.getElementById('langSwitch').addEventListener('click', function(e){
   var btn = e.target.closest('button[data-lang]');
@@ -579,7 +666,11 @@ document.getElementById('langSwitch').addEventListener('click', function(e){
 applyLang();
 
 /* ================= state ================= */
-var pages = [];            // {id,dataUrl,corners,filter,brightness,contrast,rotation,order}
+var docs = [];             // {id,name,createdAt,updatedAt,cover,pages:[...]}
+var currentDocId = null;
+var pages = [];            // pages of the current document (reference into docs)
+var view = 'new';          // 'new' | 'docs' | 'edit'
+var pendingNewDoc = false; // next import starts a fresh document
 var selectedId = null;
 var imgCache = {};         // id -> HTMLImageElement
 var srcCache = {};         // id -> {canvas,data,w,h,rotation}
@@ -602,55 +693,90 @@ function currentPage(){
 }
 function uid(){ return 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
 function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+function defaultDocName(){
+  var d = new Date();
+  function p(v){ return String(v).padStart(2,'0'); }
+  return t('defaultDocName', {date: d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())});
+}
+function fmtDate(ts){
+  try {
+    return new Date(ts).toLocaleDateString(LANG === 'zh' ? 'zh-CN' : LANG,
+      {year:'numeric', month:'short', day:'numeric'});
+  } catch(e){ return ''; }
+}
 function defaultCorners(){
   return [{x:.05,y:.05},{x:.95,y:.05},{x:.95,y:.95},{x:.05,y:.95}];
 }
 
 /* ================= IndexedDB ================= */
-var DB_NAME = 'doc-scan-pwa', DB_STORE = 'pages';
+var DB_NAME = 'doc-scan-pwa', DB_STORE = 'pages', DB_DOCS = 'documents', DB_META = 'meta';
 function openDB(){
   return new Promise(function(resolve, reject){
     if (!window.indexedDB) { reject(new Error('no idb')); return; }
-    var req = indexedDB.open(DB_NAME, 1);
+    var req = indexedDB.open(DB_NAME, 2);
     req.onupgradeneeded = function(){
       var db = req.result;
       if (!db.objectStoreNames.contains(DB_STORE)) db.createObjectStore(DB_STORE, {keyPath:'id'});
+      if (!db.objectStoreNames.contains(DB_DOCS)) db.createObjectStore(DB_DOCS, {keyPath:'id'});
+      if (!db.objectStoreNames.contains(DB_META)) db.createObjectStore(DB_META, {keyPath:'k'});
     };
     req.onsuccess = function(){ resolve(req.result); };
     req.onerror = function(){ reject(req.error); };
   });
 }
-function dbTx(mode, fn){
+function dbTx(stores, mode, fn){
   return openDB().then(function(db){
     return new Promise(function(resolve, reject){
-      var tx = db.transaction(DB_STORE, mode);
-      var store = tx.objectStore(DB_STORE);
-      var out = fn(store);
+      var tx = db.transaction(stores, mode);
+      var out = fn(tx);
       tx.oncomplete = function(){ db.close(); resolve(out && out._value); };
       tx.onerror = function(){ db.close(); reject(tx.error); };
       tx.onabort = function(){ db.close(); reject(tx.error); };
     });
   });
 }
-function saveAll(){
-  pages.forEach(function(p,i){ p.order = i; });
-  var snapshot = pages.map(function(p){
-    return {id:p.id,dataUrl:p.dataUrl,corners:p.corners,filter:p.filter,
-            brightness:p.brightness,contrast:p.contrast,rotation:p.rotation,order:p.order};
-  });
-  return dbTx('readwrite', function(store){
-    store.clear();
-    snapshot.forEach(function(p){ store.put(p); });
+function currentDoc(){
+  for (var i=0;i<docs.length;i++) if (docs[i].id === currentDocId) return docs[i];
+  return null;
+}
+function serializePage(p, i){
+  return {id:p.id,dataUrl:p.dataUrl,corners:p.corners,filter:p.filter,
+          brightness:p.brightness,contrast:p.contrast,rotation:p.rotation,order:i};
+}
+function serializeDoc(d){
+  return {id:d.id, name:d.name, createdAt:d.createdAt, updatedAt:d.updatedAt,
+          cover:d.cover || null,
+          pages:d.pages.map(function(pg,i){ return serializePage(pg,i); })};
+}
+function persistDoc(d){
+  if (!d || !d.pages.length) return Promise.resolve();
+  return dbTx([DB_DOCS, DB_META], 'readwrite', function(tx){
+    tx.objectStore(DB_DOCS).put(serializeDoc(d));
+    tx.objectStore(DB_META).put({k:'migrated', v:1});
   }).catch(function(){ /* storage full / unavailable: session still works */ });
+}
+function saveAll(){
+  var d = currentDoc();
+  if (d){
+    d.pages = pages;
+    pages.forEach(function(p,i){ p.order = i; });
+    d.updatedAt = Date.now();
+    if (pages.length && thumbCache[pages[0].id]) d.cover = thumbCache[pages[0].id];
+    persistDoc(d);
+  }
   schedulePdfPrebuild();
 }
 function loadAll(){
-  return dbTx('readonly', function(store){
-    var holder = {_value: []};
-    var req = store.getAll();
-    req.onsuccess = function(){ holder._value = req.result || []; };
+  return dbTx([DB_DOCS, DB_STORE, DB_META], 'readonly', function(tx){
+    var holder = {_value: {docs:[], legacy:[], migrated:false}};
+    var r1 = tx.objectStore(DB_DOCS).getAll();
+    r1.onsuccess = function(){ holder._value.docs = r1.result || []; };
+    var r2 = tx.objectStore(DB_STORE).getAll();
+    r2.onsuccess = function(){ holder._value.legacy = r2.result || []; };
+    var r3 = tx.objectStore(DB_META).get('migrated');
+    r3.onsuccess = function(){ holder._value.migrated = !!(r3.result && r3.result.v); };
     return holder;
-  }).catch(function(){ return []; });
+  }).catch(function(){ return {docs:[], legacy:[], migrated:false}; });
 }
 
 /* ================= image loading ================= */
@@ -1270,6 +1396,15 @@ function addFiles(fileList){
     return !f.type || f.type.indexOf('image/') === 0;
   });
   if (!files.length) return;
+  if (pendingNewDoc || !currentDoc()){
+    var nd = {id: uid(), name: defaultDocName(), createdAt: Date.now(),
+              updatedAt: Date.now(), cover: null, pages: []};
+    docs.unshift(nd);
+    currentDocId = nd.id;
+    pages = nd.pages;
+    selectedId = null;
+    pendingNewDoc = false;
+  }
   toast(t('importing', {n: files.length}), 60000);
   var chain = Promise.resolve(), added = [], failed = 0;
   files.forEach(function(file){
@@ -1282,10 +1417,16 @@ function addFiles(fileList){
   chain.then(function(){
     if (added.length){
       selectedId = added[0].id;
+      view = 'edit';
       saveAll();
       renderAll();
       toast(t('added', {n: added.length}) + (failed ? t('addedFailed', {n: failed}) : ''));
     } else {
+      var d0 = currentDoc();
+      if (d0 && !d0.pages.length){
+        docs = docs.filter(function(x){ return x.id !== d0.id; });
+        currentDocId = null; pages = [];
+      }
       toast(t('readFail'), 4500);
     }
   });
@@ -1294,14 +1435,24 @@ function addFiles(fileList){
 /* ================= rendering ================= */
 function renderAll(){
   var has = pages.length > 0;
-  $('emptyState').classList.toggle('hidden', has);
-  $('appSections').classList.toggle('hidden', !has);
+  if (view === 'edit' && !has) view = 'new';
+  $('tabNew').classList.toggle('on', view === 'new');
+  $('tabDocs').classList.toggle('on', view === 'docs');
+  $('emptyState').classList.toggle('hidden', view !== 'new');
+  $('docsSection').classList.toggle('hidden', view !== 'docs');
+  $('appSections').classList.toggle('hidden', view !== 'edit');
+  document.querySelector('.bottombar').classList.toggle('hidden', view !== 'edit');
   $('exportBtn').disabled = !has;
+  if (view === 'docs') renderDocs();
   schedulePdfPrebuild();
-  if (!has){
-    $('countText').textContent = t('countNone');
-    return;
+  if (!has || view !== 'edit'){
+    $('countText').textContent = has
+      ? t('countText', {total: pages.length, n: Math.max(1, pages.indexOf(currentPage())+1)}).replace(/<[^>]+>/g,'')
+      : t('countNone');
+    if (view !== 'edit') return;
   }
+  var doc0 = currentDoc();
+  $('docTitle').textContent = doc0 ? (doc0.name || t('untitledDoc')) : '';
   var page = currentPage();
   selectedId = page.id;
   var idx = pages.indexOf(page);
@@ -1405,6 +1556,117 @@ function renderResult(page){
   $('resultMeta').textContent = t('preview', {w: canvas.width, h: canvas.height});
 }
 
+function renderDocs(){
+  var list = $('docList');
+  list.innerHTML = '';
+  var sorted = docs.filter(function(d){ return d.pages.length; })
+                   .slice().sort(function(a,b){ return b.updatedAt - a.updatedAt; });
+  $('docsEmpty').classList.toggle('hidden', sorted.length > 0);
+  sorted.forEach(function(d){
+    var card = document.createElement('div');
+    card.className = 'doc-card';
+    var cover = document.createElement('button');
+    cover.type = 'button'; cover.className = 'doc-cover';
+    cover.setAttribute('aria-label', t('openDoc', {name: d.name || t('untitledDoc')}));
+    if (d.cover){
+      var im = document.createElement('img'); im.src = d.cover; im.alt = '';
+      cover.appendChild(im);
+    } else {
+      cover.textContent = t('generating');
+      makeDocCover(d);
+    }
+    cover.addEventListener('click', function(){ openDoc(d.id); });
+    card.appendChild(cover);
+    var meta = document.createElement('button');
+    meta.type = 'button'; meta.className = 'doc-meta';
+    meta.style.textAlign = 'left'; meta.style.padding = '0';
+    var nm = document.createElement('div'); nm.className = 'doc-name';
+    nm.textContent = d.name || t('untitledDoc');
+    var sub = document.createElement('div'); sub.className = 'doc-sub';
+    sub.textContent = t('docPages', {n: d.pages.length}) + ' · ' +
+                      t('docEdited', {date: fmtDate(d.updatedAt)});
+    meta.appendChild(nm); meta.appendChild(sub);
+    meta.addEventListener('click', function(){ openDoc(d.id); });
+    card.appendChild(meta);
+    var ops = document.createElement('div'); ops.className = 'doc-ops';
+    ops.appendChild(opBtn('text', t('rename'), false, function(){ renameDoc(d); }));
+    var del = opBtn('trash', t('deleteDoc'), false, function(){
+      if (del.dataset.armed){ deleteDoc(d.id); }
+      else {
+        del.dataset.armed = '1'; del.classList.add('armed');
+        del.innerHTML = '<span>' + t('confirmDeleteDoc') + '</span>';
+        setTimeout(function(){
+          if (del.isConnected){
+            delete del.dataset.armed; del.classList.remove('armed');
+            del.innerHTML = ICONS.trash;
+          }
+        }, 3000);
+      }
+    });
+    del.classList.add('danger');
+    ops.appendChild(del);
+    card.appendChild(ops);
+    list.appendChild(card);
+  });
+}
+var coverBusy = {};
+function makeDocCover(d){
+  if (!d.pages.length || coverBusy[d.id]) return;
+  coverBusy[d.id] = 1;
+  var first = d.pages[0];
+  ensureImage(first).then(function(){
+    var canvas = renderPageCanvas(first, 300);
+    delete coverBusy[d.id];
+    if (!canvas) return;
+    d.cover = canvas.toDataURL('image/jpeg', 0.8);
+    persistDoc(d);
+    if (view === 'docs') renderDocs();
+  }).catch(function(){ delete coverBusy[d.id]; });
+}
+function openDoc(id){
+  var d = null;
+  docs.forEach(function(x){ if (x.id === id) d = x; });
+  if (!d) return;
+  currentDocId = d.id;
+  pages = d.pages;
+  selectedId = pages.length ? pages[0].id : null;
+  pendingNewDoc = false;
+  view = 'edit';
+  var chain = Promise.resolve();
+  pages.forEach(function(page){
+    chain = chain.then(function(){ return ensureImage(page).catch(function(){}); });
+  });
+  renderAll();
+  chain.then(function(){ renderAll(); });
+  window.scrollTo(0, 0);
+}
+function renameDoc(d){
+  var name = window.prompt(t('renamePrompt'), d.name || '');
+  if (name === null) return;
+  name = name.trim();
+  if (!name) return;
+  d.name = name;
+  d.updatedAt = Date.now();
+  persistDoc(d);
+  renderAll();
+  toast(t('docRenamed'));
+}
+function deleteDoc(id){
+  var d = null;
+  docs.forEach(function(x){ if (x.id === id) d = x; });
+  if (d) d.pages.forEach(function(pg){
+    delete imgCache[pg.id]; delete srcCache[pg.id]; delete thumbCache[pg.id];
+  });
+  docs = docs.filter(function(x){ return x.id !== id; });
+  if (currentDocId === id){ currentDocId = null; pages = []; selectedId = null; }
+  dbTx([DB_DOCS, DB_META], 'readwrite', function(tx){
+    tx.objectStore(DB_DOCS).delete(id);
+    tx.objectStore(DB_META).put({k:'migrated', v:1});
+  }).catch(function(){});
+  if (view === 'edit') view = 'docs';
+  renderAll();
+  toast(t('docDeleted'));
+}
 function renderPages(){
   var grid = $('pagesGrid');
   grid.innerHTML = '';
@@ -1486,6 +1748,11 @@ function makeThumb(page){
   var canvas = renderPageCanvas(page, 360);
   if (!canvas) return;
   thumbCache[page.id] = canvas.toDataURL('image/jpeg', 0.8);
+  var d = currentDoc();
+  if (d && pages.length && pages[0].id === page.id && d.cover !== thumbCache[page.id]){
+    d.cover = thumbCache[page.id];
+    persistDoc(d);
+  }
   if (pages.indexOf(page) !== -1) renderPages();
 }
 function movePage(i, dir){
@@ -1499,7 +1766,18 @@ function deletePage(id){
   pages = pages.filter(function(p){ return p.id !== id; });
   delete imgCache[id]; delete srcCache[id]; delete thumbCache[id];
   if (selectedId === id) selectedId = pages.length ? pages[0].id : null;
-  saveAll();
+  var d = currentDoc();
+  if (d && !pages.length){
+    docs = docs.filter(function(x){ return x.id !== d.id; });
+    dbTx([DB_DOCS, DB_META], 'readwrite', function(tx){
+      tx.objectStore(DB_DOCS).delete(d.id);
+      tx.objectStore(DB_META).put({k:'migrated', v:1});
+    }).catch(function(){});
+    currentDocId = null;
+    view = docs.length ? 'docs' : 'new';
+  } else {
+    saveAll();
+  }
   renderAll();
   toast(t('deletedPage'));
 }
@@ -1795,11 +2073,108 @@ function runOcr(){
   });
 }
 
+/* ================= guided camera ================= */
+var cameraStream = null;
+var cameraAligned = false;
+var cameraDetectTimer = null;
+function stopCamera(){
+  clearInterval(cameraDetectTimer);
+  cameraDetectTimer = null;
+  if (cameraStream){
+    cameraStream.getTracks().forEach(function(tr){ tr.stop(); });
+    cameraStream = null;
+  }
+  $('cameraVideo').srcObject = null;
+  $('cameraOverlay').classList.add('hidden');
+  cameraAligned = false;
+  $('cameraGuide').classList.remove('aligned');
+}
+function startCamera(fromNew){
+  if (fromNew) pendingNewDoc = true;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    toast(t('cameraFallback'), 4000);
+    $('cameraInput').click();
+    return;
+  }
+  navigator.mediaDevices.getUserMedia({
+    video: {facingMode: {ideal: 'environment'},
+            width: {ideal: 2560}, height: {ideal: 1440}},
+    audio: false
+  }).then(function(stream){
+    cameraStream = stream;
+    var video = $('cameraVideo');
+    video.srcObject = stream;
+    $('cameraOverlay').classList.remove('hidden');
+    $('cameraHint').textContent = t('cameraHint');
+    var playP = video.play();
+    if (playP && playP.catch) playP.catch(function(){});
+    clearInterval(cameraDetectTimer);
+    cameraDetectTimer = setInterval(checkCameraAlignment, 1100);
+  }).catch(function(){
+    toast(t('cameraFallback'), 4000);
+    $('cameraInput').click();
+  });
+}
+function checkCameraAlignment(){
+  var video = $('cameraVideo');
+  if (!cameraStream || video.readyState < 2 || !video.videoWidth) return;
+  try {
+    var W = 220, H = Math.max(60, Math.round(220 * video.videoHeight / video.videoWidth));
+    var c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    var ctx = c.getContext('2d', {willReadFrequently:true});
+    ctx.drawImage(video, 0, 0, W, H);
+    var d = ctx.getImageData(0,0,W,H).data;
+    var gray = new Float32Array(W*H);
+    for (var i=0;i<W*H;i++)
+      gray[i] = 0.299*d[i*4] + 0.587*d[i*4+1] + 0.114*d[i*4+2];
+    var found = detectQuadFromGray(gray, W, H);
+    var aligned = false;
+    if (found && found.corners){
+      /* guide box is roughly x .07-.93, y .09-.91 of the preview;
+         object-fit:cover crops, so use a loose tolerance */
+      var cs = found.corners;
+      aligned = cs[0].x < .30 && cs[0].y < .30 && cs[1].x > .70 && cs[1].y < .30 &&
+                cs[2].x > .70 && cs[2].y > .70 && cs[3].x < .30 && cs[3].y > .70;
+    }
+    if (aligned !== cameraAligned){
+      cameraAligned = aligned;
+      $('cameraGuide').classList.toggle('aligned', aligned);
+      $('cameraHint').textContent = aligned ? t('cameraAligned') : t('cameraHint');
+    }
+  } catch(e){}
+}
+function shootCamera(){
+  var video = $('cameraVideo');
+  if (!cameraStream || !video.videoWidth) return;
+  var c = document.createElement('canvas');
+  c.width = video.videoWidth; c.height = video.videoHeight;
+  c.getContext('2d').drawImage(video, 0, 0);
+  stopCamera();
+  if (c.toBlob){
+    c.toBlob(function(blob){
+      if (blob) addFiles([blob]);
+      else $('cameraInput').click();
+    }, 'image/jpeg', 0.94);
+  } else {
+    fetch(c.toDataURL('image/jpeg', 0.94)).then(function(r){ return r.blob(); })
+      .then(function(blob){ addFiles([blob]); })
+      .catch(function(){ $('cameraInput').click(); });
+  }
+}
+
 /* ================= wiring ================= */
-$('cameraBtn').addEventListener('click', function(){ $('cameraInput').click(); });
-$('emptyCameraBtn').addEventListener('click', function(){ $('cameraInput').click(); });
+$('cameraBtn').addEventListener('click', function(){ startCamera(false); });
+$('emptyCameraBtn').addEventListener('click', function(){ startCamera(true); });
 $('galleryBtn').addEventListener('click', function(){ $('galleryInput').click(); });
-$('emptyGalleryBtn').addEventListener('click', function(){ $('galleryInput').click(); });
+$('emptyGalleryBtn').addEventListener('click', function(){ pendingNewDoc = true; $('galleryInput').click(); });
+$('cameraShootBtn').addEventListener('click', shootCamera);
+$('cameraCancelBtn').addEventListener('click', function(){ pendingNewDoc = false; stopCamera(); });
+$('cameraSystemBtn').addEventListener('click', function(){ stopCamera(); $('cameraInput').click(); });
+$('tabNew').addEventListener('click', function(){ view = 'new'; renderAll(); window.scrollTo(0,0); });
+$('tabDocs').addEventListener('click', function(){ view = 'docs'; renderAll(); window.scrollTo(0,0); });
+$('backDocsBtn').addEventListener('click', function(){ view = 'docs'; renderAll(); window.scrollTo(0,0); });
+$('renameDocBtn').addEventListener('click', function(){ var d = currentDoc(); if (d) renameDoc(d); });
 $('cameraInput').addEventListener('change', function(e){ addFiles(e.target.files); e.target.value = ''; });
 $('galleryInput').addEventListener('change', function(e){ addFiles(e.target.files); e.target.value = ''; });
 $('exportBtn').addEventListener('click', function(){ exportPdf(true); });
@@ -1902,25 +2277,42 @@ if ((location.protocol === 'http:' || location.protocol === 'https:') &&
 }
 
 /* ================= init ================= */
+function revivePage(p){
+  return {
+    id:p.id, dataUrl:p.dataUrl,
+    corners:(p.corners && p.corners.length === 4) ? p.corners : defaultCorners(),
+    filter:p.filter || 'enhance',
+    brightness:p.brightness || 0, contrast:p.contrast || 0,
+    rotation:p.rotation || 0, order:p.order || 0
+  };
+}
 renderAll();
-loadAll().then(function(stored){
-  if (!stored || !stored.length) return;
-  stored.sort(function(a,b){ return (a.order||0) - (b.order||0); });
-  pages = stored.map(function(p){
-    return {
-      id:p.id, dataUrl:p.dataUrl,
-      corners:(p.corners && p.corners.length === 4) ? p.corners : defaultCorners(),
-      filter:p.filter || 'enhance',
-      brightness:p.brightness || 0, contrast:p.contrast || 0,
-      rotation:p.rotation || 0, order:p.order || 0
-    };
-  });
-  selectedId = pages[0].id;
-  var chain = Promise.resolve();
-  pages.forEach(function(page){
-    chain = chain.then(function(){ return ensureImage(page).catch(function(){}); });
-  });
-  return chain.then(function(){ renderAll(); });
+loadAll().then(function(data){
+  docs = (data.docs || []).map(function(d){
+    return {id:d.id, name:d.name || '', createdAt:d.createdAt || Date.now(),
+            updatedAt:d.updatedAt || d.createdAt || Date.now(), cover:d.cover || null,
+            pages:(d.pages || []).slice()
+              .sort(function(a,b){ return (a.order||0) - (b.order||0); })
+              .map(revivePage)};
+  }).filter(function(d){ return d.pages.length; });
+  if (!docs.length && !data.migrated && data.legacy && data.legacy.length){
+    /* migrate the old single-document pages into one document; the legacy
+       store is left untouched as a backup, meta flag prevents resurrection */
+    var legacyPages = data.legacy.slice()
+      .sort(function(a,b){ return (a.order||0) - (b.order||0); }).map(revivePage);
+    var migrated = {id: uid(), name: defaultDocName(), createdAt: Date.now(),
+                    updatedAt: Date.now(), cover: null, pages: legacyPages};
+    docs = [migrated];
+    persistDoc(migrated);
+  }
+  if (docs.length){
+    var latest = docs.slice().sort(function(a,b){ return b.updatedAt - a.updatedAt; })[0];
+    currentDocId = latest.id;
+    pages = latest.pages;
+    selectedId = pages.length ? pages[0].id : null;
+  }
+  view = 'new';   /* always open on the new-scan page */
+  renderAll();
 }).catch(function(){});
 })();
 </script>
