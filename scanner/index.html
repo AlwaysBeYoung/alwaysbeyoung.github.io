@@ -39,6 +39,10 @@
   .statusbar .count{font-size:15px;color:var(--muted)}
   .statusbar .count b{color:var(--ink);font-weight:600}
   .statusbar .hint{font-size:13px;color:var(--faint);text-align:right}
+  .status-right{display:flex;align-items:center;gap:14px}
+  .lang-switch{display:flex;background:var(--surface2);border-radius:9px;padding:2px;gap:1px;flex:none}
+  .lang-switch button{border-radius:7px;font-size:12.5px;padding:4px 9px;color:var(--muted);min-height:28px;font-weight:500;line-height:1.2}
+  .lang-switch button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(60,50,30,.18);font-weight:600}
 
   /* ---------- empty state ---------- */
   .empty{
@@ -178,6 +182,7 @@
     .card{padding:14px 12px}
     .sliders{grid-template-columns:1fr;gap:2px}
     .statusbar .hint{display:none}
+    .status-right{gap:8px}
     .pages-grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
     .bottombar .btn{font-size:15px;padding:9px 6px}
   }
@@ -191,8 +196,15 @@
 <div class="wrap">
 
   <div class="statusbar">
-    <div class="count" id="countText">还没有扫描页</div>
-    <div class="hint">处理都在本机完成，不上传</div>
+    <div class="count" id="countText" data-i18n="countNone">还没有扫描页</div>
+    <div class="status-right">
+      <div class="hint" data-i18n="hint">处理都在本机完成，不上传</div>
+      <div class="lang-switch" id="langSwitch" role="group" aria-label="Language / Idioma / 语言">
+        <button type="button" data-lang="zh">中文</button>
+        <button type="button" data-lang="en">EN</button>
+        <button type="button" data-lang="es">ES</button>
+      </div>
+    </div>
   </div>
 
   <!-- empty state -->
@@ -206,17 +218,17 @@
       <path d="M2 26V10a8 8 0 0 1 8-8h16" stroke="#0f6b5c" stroke-width="3" stroke-linecap="round"/>
       <path d="M74 70v16a8 8 0 0 1-8 8H50" stroke="#0f6b5c" stroke-width="3" stroke-linecap="round"/>
     </svg>
-    <h1>拍一张，变成规整的文档</h1>
-    <p>对着纸张拍照或从相册选图，拖动四角校正透视，选个滤镜，多页一起导出 PDF。</p>
+    <h1 data-i18n="emptyH1">拍一张，变成规整的文档</h1>
+    <p data-i18n="emptyP">对着纸张拍照或从相册选图，拖动四角校正透视，选个滤镜，多页一起导出 PDF。</p>
     <div class="row">
       <button class="btn primary" id="emptyCameraBtn" type="button"></button>
       <button class="btn" id="emptyGalleryBtn" type="button"></button>
     </div>
     <div class="steps">
-      <div class="step"><span class="n">1</span>拍照 / 选图</div>
-      <div class="step"><span class="n">2</span>调四角</div>
-      <div class="step"><span class="n">3</span>选滤镜</div>
-      <div class="step"><span class="n">4</span>导出 PDF</div>
+      <div class="step"><span class="n">1</span><span data-i18n="step1">拍照 / 选图</span></div>
+      <div class="step"><span class="n">2</span><span data-i18n="step2">调四角</span></div>
+      <div class="step"><span class="n">3</span><span data-i18n="step3">选滤镜</span></div>
+      <div class="step"><span class="n">4</span><span data-i18n="step4">导出 PDF</span></div>
     </div>
   </section>
 
@@ -226,7 +238,7 @@
     <section class="card" id="editorCard">
       <div class="card-head">
         <h2 id="editorTitle">调整边框</h2>
-        <span class="sub">拖动圆点对准纸张四角</span>
+        <span class="sub" data-i18n="editorSub">拖动圆点对准纸张四角</span>
       </div>
       <div class="editor-stage" id="editorStage">
         <canvas id="editorCanvas"></canvas>
@@ -239,64 +251,64 @@
         <button class="btn small" id="rotateBtn" type="button"></button>
         <button class="btn small" id="resetBtn" type="button"></button>
       </div>
-      <p class="editor-tip">自动框选会找纸张轮廓，背景杂乱或纸张与桌面颜色接近时可能不准，手动拖圆点即可。</p>
+      <p class="editor-tip" data-i18n="editorTip">自动框选会找纸张轮廓，背景杂乱或纸张与桌面颜色接近时可能不准，手动拖圆点即可。</p>
     </section>
 
     <!-- filter + result -->
     <section class="card">
       <div class="card-head">
-        <h2>滤镜与效果</h2>
+        <h2 data-i18n="filtersTitle">滤镜与效果</h2>
         <span class="sub" id="resultMeta"></span>
       </div>
-      <div class="segmented" id="filterSeg" role="tablist" aria-label="滤镜">
-        <button type="button" data-filter="enhance">增亮</button>
-        <button type="button" data-filter="bw">黑白文档</button>
-        <button type="button" data-filter="gray">灰度</button>
-        <button type="button" data-filter="original">原图</button>
+      <div class="segmented" id="filterSeg" role="tablist" data-i18n-aria="filtersTitle" aria-label="滤镜">
+        <button type="button" data-filter="enhance" data-i18n="fEnhance">增亮</button>
+        <button type="button" data-filter="bw" data-i18n="fBw">黑白文档</button>
+        <button type="button" data-filter="gray" data-i18n="fGray">灰度</button>
+        <button type="button" data-filter="original" data-i18n="fOriginal">原图</button>
       </div>
       <div class="sliders">
         <div class="slider">
-          <label for="brightnessRange">亮度 <output id="brightnessOut">0</output></label>
+          <label for="brightnessRange"><span data-i18n="brightness">亮度</span> <output id="brightnessOut">0</output></label>
           <input type="range" id="brightnessRange" min="-60" max="60" step="1" value="0">
         </div>
         <div class="slider">
-          <label for="contrastRange">对比度 <output id="contrastOut">0</output></label>
+          <label for="contrastRange"><span data-i18n="contrast">对比度</span> <output id="contrastOut">0</output></label>
           <input type="range" id="contrastRange" min="-60" max="60" step="1" value="0">
         </div>
       </div>
       <div class="result-box">
-        <canvas id="resultCanvas" aria-label="校正后的页面预览"></canvas>
+        <canvas id="resultCanvas" data-i18n-aria="resultAria" aria-label="校正后的页面预览"></canvas>
       </div>
     </section>
 
     <!-- pages -->
     <section class="card">
       <div class="card-head">
-        <h2>全部页面</h2>
+        <h2 data-i18n="pagesTitle">全部页面</h2>
         <div class="head-actions">
           <button class="btn small ghost" id="downloadBtn" type="button"></button>
         </div>
       </div>
       <div class="pages-grid" id="pagesGrid"></div>
-      <p class="editor-tip">点缩略图切换编辑；左右箭头调整顺序，导出 PDF 按此顺序排页。</p>
+      <p class="editor-tip" data-i18n="pagesTip">点缩略图切换编辑；左右箭头调整顺序，导出 PDF 按此顺序排页。</p>
     </section>
 
     <!-- OCR -->
     <section class="card">
       <div class="card-head">
-        <h2>识别文字（OCR）</h2>
-        <span class="sub">当前页 · 中英混合</span>
+        <h2 data-i18n="ocrTitle">识别文字（OCR）</h2>
+        <span class="sub" data-i18n="ocrSub">当前页 · 中英混合</span>
       </div>
-      <p class="ocr-note">首次识别需联网下载识别引擎与中文语言包（约十几 MB），之后浏览器会缓存。识别在本机进行，图片不上传。</p>
+      <p class="ocr-note" data-i18n="ocrNote">首次识别需联网下载识别引擎与中文语言包（约十几 MB），之后浏览器会缓存。识别在本机进行，图片不上传。</p>
       <div class="toolbar" style="margin-top:0">
         <button class="btn" id="ocrBtn" type="button"></button>
         <button class="btn" id="ocrCopyBtn" type="button" disabled></button>
       </div>
       <div class="ocr-status" id="ocrStatus" aria-live="polite"></div>
-      <textarea id="ocrText" class="hidden" placeholder="识别结果会出现在这里，可直接修改" aria-label="OCR 识别结果"></textarea>
+      <textarea id="ocrText" class="hidden" data-i18n-placeholder="ocrPlaceholder" data-i18n-aria="ocrAria" placeholder="识别结果会出现在这里，可直接修改" aria-label="OCR 识别结果"></textarea>
     </section>
 
-    <p class="foot-note">页面保存在这台设备的浏览器里，刷新或关掉再打开都还在；清除浏览器数据会一并清掉。</p>
+    <p class="foot-note" data-i18n="footNote">页面保存在这台设备的浏览器里，刷新或关掉再打开都还在；清除浏览器数据会一并清掉。</p>
   </div>
 </div>
 
@@ -314,14 +326,14 @@
 
 <div class="sheet-backdrop hidden" id="exportSheet" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
   <div class="sheet">
-    <h2 id="exportTitle">导出 PDF</h2>
-    <p id="exportStatus" aria-live="polite">正在生成 PDF…</p>
+    <h2 id="exportTitle" data-i18n="exportTitle">导出 PDF</h2>
+    <p id="exportStatus" aria-live="polite" data-i18n="pdfBuilding">正在生成 PDF…</p>
     <div class="row">
-      <button class="btn primary" id="exportShareBtn" type="button">分享 / 保存</button>
-      <button class="btn" id="exportOpenBtn" type="button">打开 PDF</button>
-      <a class="btn disabled" id="exportDownloadBtn">下载</a>
+      <button class="btn primary" id="exportShareBtn" type="button" data-i18n="shareSave">分享 / 保存</button>
+      <button class="btn" id="exportOpenBtn" type="button" data-i18n="openPdf">打开 PDF</button>
+      <a class="btn disabled" id="exportDownloadBtn" data-i18n="download">下载</a>
     </div>
-    <button class="btn ghost close" id="exportCloseBtn" type="button">关闭</button>
+    <button class="btn ghost close" id="exportCloseBtn" type="button" data-i18n="close">关闭</button>
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -349,17 +361,222 @@ function setBtn(id, icon, label){
   var el = document.getElementById(id);
   el.innerHTML = ICONS[icon] + '<span>' + label + '</span>';
 }
-setBtn('cameraBtn','camera','拍照');
-setBtn('galleryBtn','image','选图');
-setBtn('exportBtn','pdf','导出 PDF');
-setBtn('emptyCameraBtn','camera','拍照扫描');
-setBtn('emptyGalleryBtn','image','从相册选图');
-setBtn('autoBtn','scan','自动框选');
-setBtn('rotateBtn','rotate','旋转 90°');
-setBtn('resetBtn','reset','重置边框');
-setBtn('downloadBtn','download','直接下载');
-setBtn('ocrBtn','text','识别当前页');
-setBtn('ocrCopyBtn','copy','复制文字');
+
+/* ================= i18n (zh / en / es) ================= */
+var STRINGS = {
+  zh: {
+    title:'文档扫描', countNone:'还没有扫描页', hint:'处理都在本机完成，不上传',
+    emptyH1:'拍一张，变成规整的文档',
+    emptyP:'对着纸张拍照或从相册选图，拖动四角校正透视，选个滤镜，多页一起导出 PDF。',
+    step1:'拍照 / 选图', step2:'调四角', step3:'选滤镜', step4:'导出 PDF',
+    editorSub:'拖动圆点对准纸张四角',
+    editorTip:'自动框选会找纸张轮廓，背景杂乱或纸张与桌面颜色接近时可能不准，手动拖圆点即可。',
+    filtersTitle:'滤镜与效果', fEnhance:'增亮', fBw:'黑白文档', fGray:'灰度', fOriginal:'原图',
+    brightness:'亮度', contrast:'对比度', resultAria:'校正后的页面预览',
+    pagesTitle:'全部页面',
+    pagesTip:'点缩略图切换编辑；左右箭头调整顺序，导出 PDF 按此顺序排页。',
+    ocrTitle:'识别文字（OCR）', ocrSub:'当前页 · 中英混合',
+    ocrNote:'首次识别需联网下载识别引擎与中文语言包（约十几 MB），之后浏览器会缓存。识别在本机进行，图片不上传。',
+    ocrPlaceholder:'识别结果会出现在这里，可直接修改', ocrAria:'OCR 识别结果',
+    footNote:'页面保存在这台设备的浏览器里，刷新或关掉再打开都还在；清除浏览器数据会一并清掉。',
+    exportTitle:'导出 PDF', shareSave:'分享 / 保存', openPdf:'打开 PDF', download:'下载', close:'关闭',
+    camera:'拍照', gallery:'选图', exportPdf:'导出 PDF', cameraScan:'拍照扫描', galleryPick:'从相册选图',
+    autoFrame:'自动框选', rotate:'旋转 90°', resetFrame:'重置边框', directDownload:'直接下载',
+    ocrCurrent:'识别当前页', copyText:'复制文字',
+    importing:'正在导入 {n} 张…', added:'已添加 {n} 页',
+    addedFailed:'，{n} 张没能读取（格式可能不受支持）',
+    readFail:'没能读取这张图片，换一张试试（HEIC 等格式在部分浏览器打不开）',
+    countText:'共 <b>{total}</b> 页 · 正在编辑第 <b>{n}</b> 页',
+    editorTitle:'调整边框 · 第 {n} 页',
+    corners:['左上角','右上角','右下角','左下角'],
+    preview:'预览 {w} × {h}', editPage:'编辑第 {n} 页', thumbAlt:'第 {n} 页缩略图',
+    generating:'生成中…', pageNo:'第 {n} 页', moveLeft:'左移', moveRight:'右移',
+    deletePage:'删除第 {n} 页', confirmDelete:'确认删除', deletedPage:'已删除这一页',
+    imgGenFail:'页面图片生成失败（可能是内存不足），删掉几页或重拍再试',
+    pdfAssembleFail:'PDF 组装失败：{msg}', pageRenderFail:'第 {n} 页渲染失败',
+    pdfBuilding:'正在生成 PDF…',
+    pdfReady:'PDF 已生成（{n} 页，约 {kb} KB）。点下面任一按钮保存：',
+    pdfGenFailSheet:'生成失败：{msg}。再点一次导出试试。', unknownError:'未知错误',
+    shareOpened:'已打开分享，可存到「文件」或发给别人', shareCancelled:'已取消分享',
+    shareFailed:'分享没成功，用下面按钮打开或下载',
+    pdfOpened:'PDF 已打开，点分享图标可保存到「文件」',
+    popupBlocked:'浏览器拦住了新窗口，用下面按钮保存',
+    popupBlockedShare:'浏览器拦住了新窗口，试试「分享 / 保存」',
+    pdfDownloading:'PDF 已生成，开始下载（共 {n} 页）',
+    pdfGeneratingProgress:'正在生成 PDF… {done} / {total}',
+    pdfGenFailed:'PDF 生成失败：{msg}',
+    ocrLoadingEngine:'正在加载识别引擎（首次需联网下载）…',
+    ocrRecognizing:'正在识别…', ocrRecognizingPct:'正在识别… {n}%',
+    ocrLoadingLang:'正在加载语言包…',
+    ocrDone:'识别完成，共 {n} 字。检查一遍再复制，识别难免有错字。',
+    ocrEmpty:'没识别出文字。试试把边框调紧一点、换黑白文档滤镜再识别。',
+    ocrFailed:'识别没成功：多半是网络问题（引擎和语言包要联网下载）。连上网再点一次；离线时扫描和导出 PDF 不受影响。',
+    copied:'文字已复制',
+    autoOk:'已自动框选，不准的话拖圆点微调',
+    autoFail:'没找到清晰的纸张边缘，请手动拖四个圆点对准纸角',
+    filePrefix:'扫描_'
+  },
+  en: {
+    title:'Document Scanner', countNone:'No scanned pages yet',
+    hint:'Everything is processed on your device, nothing is uploaded',
+    emptyH1:'Take a photo, get a clean document',
+    emptyP:'Photograph a page or pick an image, drag the corners to fix the perspective, pick a filter, and export multiple pages as one PDF.',
+    step1:'Photo / pick', step2:'Crop', step3:'Filter', step4:'Export PDF',
+    editorSub:'Drag the dots to the corners of the page',
+    editorTip:'Auto-detect looks for the page outline; with a busy background or a page that blends into the desk it may miss — just drag the dots.',
+    filtersTitle:'Filters & adjustments', fEnhance:'Enhance', fBw:'B&W document', fGray:'Grayscale', fOriginal:'Original',
+    brightness:'Brightness', contrast:'Contrast', resultAria:'Preview of the corrected page',
+    pagesTitle:'All pages',
+    pagesTip:'Tap a thumbnail to edit it; use the arrows to reorder — the PDF follows that order.',
+    ocrTitle:'Recognize text (OCR)', ocrSub:'Current page · Chinese & English',
+    ocrNote:'First use downloads the recognition engine and Chinese language pack (a dozen MB or so); after that it is cached. Recognition runs on your device; images are never uploaded.',
+    ocrPlaceholder:'Recognized text will appear here; you can edit it', ocrAria:'OCR result',
+    footNote:'Pages are saved in this device’s browser, so they are still here after a refresh or reopening. Clearing browser data deletes them too.',
+    exportTitle:'Export PDF', shareSave:'Share / save', openPdf:'Open PDF', download:'Download', close:'Close',
+    camera:'Photo', gallery:'Gallery', exportPdf:'Export PDF', cameraScan:'Scan with camera', galleryPick:'Choose from gallery',
+    autoFrame:'Auto-detect', rotate:'Rotate 90°', resetFrame:'Reset frame', directDownload:'Direct download',
+    ocrCurrent:'Recognize this page', copyText:'Copy text',
+    importing:'Importing {n} images…', added:'Added {n} pages',
+    addedFailed:', {n} could not be read (unsupported format)',
+    readFail:'Could not read that image — try another (HEIC will not open in some browsers)',
+    countText:'<b>{total}</b> pages · editing page <b>{n}</b>',
+    editorTitle:'Crop · page {n}',
+    corners:['Top-left corner','Top-right corner','Bottom-right corner','Bottom-left corner'],
+    preview:'Preview {w} × {h}', editPage:'Edit page {n}', thumbAlt:'Page {n} thumbnail',
+    generating:'Generating…', pageNo:'Page {n}', moveLeft:'Move left', moveRight:'Move right',
+    deletePage:'Delete page {n}', confirmDelete:'Confirm delete', deletedPage:'Page deleted',
+    imgGenFail:'Could not generate the page image (possibly out of memory) — delete a few pages or rescan',
+    pdfAssembleFail:'Failed to assemble PDF: {msg}', pageRenderFail:'Failed to render page {n}',
+    pdfBuilding:'Generating PDF…',
+    pdfReady:'PDF ready ({n} pages, about {kb} KB). Tap a button to save it:',
+    pdfGenFailSheet:'Generation failed: {msg}. Tap export to try again.', unknownError:'unknown error',
+    shareOpened:'Share sheet open — save it to Files or send it on', shareCancelled:'Sharing cancelled',
+    shareFailed:'Sharing did not work — open or download it with the buttons below',
+    pdfOpened:'PDF opened — tap the share icon to save it to Files',
+    popupBlocked:'The browser blocked the new window — save it with the buttons below',
+    popupBlockedShare:'The browser blocked the new window — try “Share / save”',
+    pdfDownloading:'PDF ready, downloading ({n} pages)',
+    pdfGeneratingProgress:'Generating PDF… {done} / {total}',
+    pdfGenFailed:'PDF generation failed: {msg}',
+    ocrLoadingEngine:'Loading recognition engine (first time needs internet)…',
+    ocrRecognizing:'Recognizing…', ocrRecognizingPct:'Recognizing… {n}%',
+    ocrLoadingLang:'Loading language pack…',
+    ocrDone:'Done: {n} characters. Check it before copying — OCR makes mistakes.',
+    ocrEmpty:'No text recognized. Try tightening the frame or using the B&W filter.',
+    ocrFailed:'Recognition failed, most likely a network issue (the engine and language pack download online). Reconnect and try again; offline, scanning and PDF export still work.',
+    copied:'Text copied',
+    autoOk:'Frame detected — drag the dots if it is not exact',
+    autoFail:'No clear page edge found — drag the four dots to the page corners',
+    filePrefix:'scan_'
+  },
+  es: {
+    title:'Escáner de documentos', countNone:'Aún no hay páginas escaneadas',
+    hint:'Todo se procesa en tu dispositivo, sin subir nada',
+    emptyH1:'Haz una foto y conviértela en un documento limpio',
+    emptyP:'Fotografía una hoja o elige una imagen, ajusta las esquinas para corregir la perspectiva, aplica un filtro y exporta varias páginas a un solo PDF.',
+    step1:'Fotografía / elige', step2:'Recorta', step3:'Filtro', step4:'Exportar PDF',
+    editorSub:'Arrastra los puntos hasta las esquinas de la hoja',
+    editorTip:'La detección automática busca el contorno de la hoja; si el fondo es confuso o la hoja se parece a la mesa, puede fallar: ajusta los puntos a mano.',
+    filtersTitle:'Filtros y ajustes', fEnhance:'Mejorar', fBw:'Blanco y negro', fGray:'Escala de grises', fOriginal:'Original',
+    brightness:'Brillo', contrast:'Contraste', resultAria:'Vista previa de la página corregida',
+    pagesTitle:'Todas las páginas',
+    pagesTip:'Toca una miniatura para editarla; usa las flechas para cambiar el orden, el PDF seguirá ese orden.',
+    ocrTitle:'Reconocer texto (OCR)', ocrSub:'Página actual · chino e inglés',
+    ocrNote:'La primera vez hay que descargar el motor de reconocimiento y el paquete de chino (una decena de MB); luego queda en caché. El reconocimiento se hace en tu dispositivo, la imagen no se sube.',
+    ocrPlaceholder:'El texto reconocido aparecerá aquí; puedes editarlo', ocrAria:'Resultado del OCR',
+    footNote:'Las páginas se guardan en el navegador de este dispositivo: seguirán ahí al recargar o volver a abrir. Si borras los datos del navegador, se borrarán también.',
+    exportTitle:'Exportar PDF', shareSave:'Compartir / guardar', openPdf:'Abrir PDF', download:'Descargar', close:'Cerrar',
+    camera:'Foto', gallery:'Galería', exportPdf:'Exportar PDF', cameraScan:'Escanear con la cámara', galleryPick:'Elegir de la galería',
+    autoFrame:'Detección automática', rotate:'Girar 90°', resetFrame:'Restablecer marco', directDownload:'Descarga directa',
+    ocrCurrent:'Reconocer esta página', copyText:'Copiar texto',
+    importing:'Importando {n} imágenes…', added:'Se han añadido {n} páginas',
+    addedFailed:', {n} no se pudieron leer (formato no compatible)',
+    readFail:'No se pudo leer esta imagen; prueba con otra (HEIC no se abre en algunos navegadores)',
+    countText:'<b>{total}</b> páginas · editando la página <b>{n}</b>',
+    editorTitle:'Recortar · página {n}',
+    corners:['Esquina superior izquierda','Esquina superior derecha','Esquina inferior derecha','Esquina inferior izquierda'],
+    preview:'Vista previa {w} × {h}', editPage:'Editar la página {n}', thumbAlt:'Miniatura de la página {n}',
+    generating:'Generando…', pageNo:'Página {n}', moveLeft:'Mover a la izquierda', moveRight:'Mover a la derecha',
+    deletePage:'Eliminar la página {n}', confirmDelete:'Confirmar borrado', deletedPage:'Página eliminada',
+    imgGenFail:'No se pudo generar la imagen de la página (puede faltar memoria); borra algunas páginas o vuelve a escanear',
+    pdfAssembleFail:'Error al montar el PDF: {msg}', pageRenderFail:'Error al procesar la página {n}',
+    pdfBuilding:'Generando PDF…',
+    pdfReady:'PDF listo ({n} páginas, unos {kb} KB). Toca un botón para guardarlo:',
+    pdfGenFailSheet:'Error al generar: {msg}. Toca exportar otra vez.', unknownError:'error desconocido',
+    shareOpened:'Compartiendo: guárdalo en «Archivos» o envíalo a quien quieras', shareCancelled:'Compartir cancelado',
+    shareFailed:'No se pudo compartir; abre o descarga el PDF con los botones de abajo',
+    pdfOpened:'PDF abierto; toca el icono de compartir para guardarlo en «Archivos»',
+    popupBlocked:'El navegador bloqueó la ventana nueva; guarda el PDF con los botones de abajo',
+    popupBlockedShare:'El navegador bloqueó la ventana nueva; prueba «Compartir / guardar»',
+    pdfDownloading:'PDF listo, descargando ({n} páginas)',
+    pdfGeneratingProgress:'Generando PDF… {done} / {total}',
+    pdfGenFailed:'Error al generar el PDF: {msg}',
+    ocrLoadingEngine:'Cargando el motor de reconocimiento (la primera vez necesita internet)…',
+    ocrRecognizing:'Reconociendo…', ocrRecognizingPct:'Reconociendo… {n}%',
+    ocrLoadingLang:'Cargando paquete de idioma…',
+    ocrDone:'Reconocimiento terminado: {n} caracteres. Revísalo antes de copiar; puede haber errores.',
+    ocrEmpty:'No se reconoció texto. Prueba a ajustar más el marco o usar el filtro en blanco y negro.',
+    ocrFailed:'El reconocimiento falló, probablemente por la red (el motor y el idioma se descargan por internet). Conéctate y vuelve a intentarlo; sin conexión, escanear y exportar PDF sigue funcionando.',
+    copied:'Texto copiado',
+    autoOk:'Marco detectado; si no es exacto, ajusta los puntos',
+    autoFail:'No se encontró un borde claro; arrastra los cuatro puntos hasta las esquinas de la hoja',
+    filePrefix:'escaneo_'
+  }
+};
+var LANG_KEY = 'doc-scanner-lang';
+function detectLang(){
+  try {
+    var saved = localStorage.getItem(LANG_KEY);
+    if (saved && STRINGS[saved]) return saved;
+  } catch(e){}
+  var nav = (navigator.language || 'en').toLowerCase();
+  if (nav.indexOf('zh') === 0) return 'zh';
+  if (nav.indexOf('es') === 0) return 'es';
+  return 'en';
+}
+var LANG = detectLang();
+function t(key, vars){
+  var str = (STRINGS[LANG] && STRINGS[LANG][key]) || STRINGS.zh[key] || key;
+  if (vars) for (var k in vars) str = str.split('{'+k+'}').join(vars[k]);
+  return str;
+}
+function applyLang(){
+  document.documentElement.lang = LANG === 'zh' ? 'zh-CN' : LANG;
+  document.title = t('title');
+  Array.prototype.forEach.call(document.querySelectorAll('[data-i18n]'), function(el){
+    el.textContent = t(el.getAttribute('data-i18n'));
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-aria]'), function(el){
+    el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria')));
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-placeholder]'), function(el){
+    el.setAttribute('placeholder', t(el.getAttribute('data-i18n-placeholder')));
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('#langSwitch button'), function(btn){
+    btn.classList.toggle('on', btn.dataset.lang === LANG);
+  });
+  setBtn('cameraBtn','camera',t('camera'));
+  setBtn('galleryBtn','image',t('gallery'));
+  setBtn('exportBtn','pdf',t('exportPdf'));
+  setBtn('emptyCameraBtn','camera',t('cameraScan'));
+  setBtn('emptyGalleryBtn','image',t('galleryPick'));
+  setBtn('autoBtn','scan',t('autoFrame'));
+  setBtn('rotateBtn','rotate',t('rotate'));
+  setBtn('resetBtn','reset',t('resetFrame'));
+  setBtn('downloadBtn','download',t('directDownload'));
+  setBtn('ocrBtn','text',t('ocrCurrent'));
+  setBtn('ocrCopyBtn','copy',t('copyText'));
+}
+document.getElementById('langSwitch').addEventListener('click', function(e){
+  var btn = e.target.closest('button[data-lang]');
+  if (!btn || btn.dataset.lang === LANG) return;
+  LANG = btn.dataset.lang;
+  try { localStorage.setItem(LANG_KEY, LANG); } catch(err){}
+  applyLang();
+  if (typeof renderAll === 'function') renderAll();
+});
+
+applyLang();
 
 /* ================= state ================= */
 var pages = [];            // {id,dataUrl,corners,filter,brightness,contrast,rotation,order}
@@ -1053,7 +1270,7 @@ function addFiles(fileList){
     return !f.type || f.type.indexOf('image/') === 0;
   });
   if (!files.length) return;
-  toast('正在导入 ' + files.length + ' 张…', 60000);
+  toast(t('importing', {n: files.length}), 60000);
   var chain = Promise.resolve(), added = [], failed = 0;
   files.forEach(function(file){
     chain = chain.then(function(){
@@ -1067,9 +1284,9 @@ function addFiles(fileList){
       selectedId = added[0].id;
       saveAll();
       renderAll();
-      toast('已添加 ' + added.length + ' 页' + (failed ? '，' + failed + ' 张没能读取（格式可能不受支持）' : ''));
+      toast(t('added', {n: added.length}) + (failed ? t('addedFailed', {n: failed}) : ''));
     } else {
-      toast('没能读取这张图片，换一张试试（HEIC 等格式在部分浏览器打不开）', 4500);
+      toast(t('readFail'), 4500);
     }
   });
 }
@@ -1082,14 +1299,14 @@ function renderAll(){
   $('exportBtn').disabled = !has;
   schedulePdfPrebuild();
   if (!has){
-    $('countText').textContent = '还没有扫描页';
+    $('countText').textContent = t('countNone');
     return;
   }
   var page = currentPage();
   selectedId = page.id;
   var idx = pages.indexOf(page);
-  $('countText').innerHTML = '共 <b>' + pages.length + '</b> 页 · 正在编辑第 <b>' + (idx+1) + '</b> 页';
-  $('editorTitle').textContent = '调整边框 · 第 ' + (idx+1) + ' 页';
+  $('countText').innerHTML = t('countText', {total: pages.length, n: idx+1});
+  $('editorTitle').textContent = t('editorTitle', {n: idx+1});
   renderEditor(page);
   syncFilterUI(page);
   renderResult(page);
@@ -1125,7 +1342,7 @@ function renderEditor(page){
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'handle';
-    btn.setAttribute('aria-label', ['左上角','右上角','右下角','左下角'][i]);
+    btn.setAttribute('aria-label', t('corners')[i]);
     btn.style.left = (c.x*100) + '%';
     btn.style.top = (c.y*100) + '%';
     btn.addEventListener('pointerdown', function(ev){ startDrag(ev, page, i); });
@@ -1185,7 +1402,7 @@ function renderResult(page){
   target.width = canvas.width;
   target.height = canvas.height;
   target.getContext('2d').drawImage(canvas, 0, 0);
-  $('resultMeta').textContent = '预览 ' + canvas.width + ' × ' + canvas.height;
+  $('resultMeta').textContent = t('preview', {w: canvas.width, h: canvas.height});
 }
 
 function renderPages(){
@@ -1198,16 +1415,16 @@ function renderPages(){
     var thumbBtn = document.createElement('button');
     thumbBtn.type = 'button';
     thumbBtn.className = 'page-thumb';
-    thumbBtn.setAttribute('aria-label', '编辑第 ' + (i+1) + ' 页');
+    thumbBtn.setAttribute('aria-label', t('editPage', {n: i+1}));
     if (thumbCache[page.id]){
       var im = document.createElement('img');
       im.src = thumbCache[page.id];
-      im.alt = '第 ' + (i+1) + ' 页缩略图';
+      im.alt = t('thumbAlt', {n: i+1});
       thumbBtn.appendChild(im);
     } else {
       var ph = document.createElement('span');
       ph.className = 'ph';
-      ph.textContent = '生成中…';
+      ph.textContent = t('generating');
       thumbBtn.appendChild(ph);
       setTimeout(function(){ makeThumb(page); }, 30 * i);
     }
@@ -1223,20 +1440,20 @@ function renderPages(){
     foot.className = 'page-foot';
     var no = document.createElement('span');
     no.className = 'no';
-    no.textContent = '第 ' + (i+1) + ' 页';
+    no.textContent = t('pageNo', {n: i+1});
     foot.appendChild(no);
 
     var ops = document.createElement('div');
     ops.className = 'page-ops';
-    ops.appendChild(opBtn('left', '左移', i === 0, function(){ movePage(i, -1); }));
-    ops.appendChild(opBtn('right', '右移', i === pages.length-1, function(){ movePage(i, 1); }));
-    var del = opBtn('trash', '删除第 ' + (i+1) + ' 页', false, function(){
+    ops.appendChild(opBtn('left', t('moveLeft'), i === 0, function(){ movePage(i, -1); }));
+    ops.appendChild(opBtn('right', t('moveRight'), i === pages.length-1, function(){ movePage(i, 1); }));
+    var del = opBtn('trash', t('deletePage', {n: i+1}), false, function(){
       if (del.dataset.armed){
         deletePage(page.id);
       } else {
         del.dataset.armed = '1';
         del.classList.add('armed');
-        del.innerHTML = '<span>确认删除</span>';
+        del.innerHTML = '<span>' + t('confirmDelete') + '</span>';
         setTimeout(function(){
           if (del.isConnected){
             delete del.dataset.armed;
@@ -1284,7 +1501,7 @@ function deletePage(id){
   if (selectedId === id) selectedId = pages.length ? pages[0].id : null;
   saveAll();
   renderAll();
-  toast('已删除这一页');
+  toast(t('deletedPage'));
 }
 
 /* ================= PDF export =================
@@ -1297,7 +1514,7 @@ function deletePage(id){
    show a sheet and let the user tap again (fresh gesture) once ready. */
 function dataUrlToBytes(dataUrl){
   var b64 = dataUrl.split(',')[1];
-  if (!b64) throw new Error('页面图片生成失败（可能是内存不足），删掉几页或重拍再试');
+  if (!b64) throw new Error(t('imgGenFail'));
   var bin = atob(b64);
   var bytes = new Uint8Array(bin.length);
   for (var i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
@@ -1366,7 +1583,7 @@ function buildPdf(jpegs){
 function pdfFilename(){
   var now = new Date();
   function p(v){ return String(v).padStart(2,'0'); }
-  return '扫描_' + now.getFullYear() + p(now.getMonth()+1) + p(now.getDate()) +
+  return t('filePrefix') + now.getFullYear() + p(now.getMonth()+1) + p(now.getDate()) +
          '_' + p(now.getHours()) + p(now.getMinutes()) + '.pdf';
 }
 function isIOS(){
@@ -1392,13 +1609,13 @@ function buildPdfNow(onProgress){
     (function next(){
       if (i >= snapshot.length){
         try { resolve(buildPdf(jpegs)); }
-        catch(e){ reject(new Error('PDF 组装失败：' + (e && e.message || e))); }
+        catch(e){ reject(new Error(t('pdfAssembleFail', {msg: (e && e.message || e)}))); }
         return;
       }
       var page = snapshot[i++];
       ensureImage(page).then(function(){
         var canvas = renderPageCanvas(page, 1600);
-        if (!canvas) throw new Error('第 ' + i + ' 页渲染失败');
+        if (!canvas) throw new Error(t('pageRenderFail', {n: i}));
         jpegs.push({
           bytes: dataUrlToBytes(canvas.toDataURL('image/jpeg', 0.87)),
           w: canvas.width, h: canvas.height
@@ -1446,19 +1663,18 @@ function showExportSheet(state, entry, errMsg){
   var shareBtn = $('exportShareBtn'), openBtn = $('exportOpenBtn'),
       dlBtn = $('exportDownloadBtn');
   if (state === 'building'){
-    status.textContent = '正在生成 PDF…';
+    status.textContent = t('pdfBuilding');
     shareBtn.disabled = openBtn.disabled = true;
     dlBtn.classList.add('disabled');
     dlBtn.removeAttribute('href');
   } else if (state === 'ready' && entry){
-    status.textContent = 'PDF 已生成（' + pages.length + ' 页，约 ' +
-      Math.max(1, Math.round(entry.blob.size/1024)) + ' KB）。点下面任一按钮保存：';
+    status.textContent = t('pdfReady', {n: pages.length, kb: Math.max(1, Math.round(entry.blob.size/1024))});
     shareBtn.disabled = openBtn.disabled = false;
     dlBtn.classList.remove('disabled');
     dlBtn.href = entry.url;
     dlBtn.setAttribute('download', entry.name);
   } else {
-    status.textContent = '生成失败：' + (errMsg || '未知错误') + '。再点一次导出试试。';
+    status.textContent = t('pdfGenFailSheet', {msg: errMsg || t('unknownError')});
     shareBtn.disabled = openBtn.disabled = true;
     dlBtn.classList.add('disabled');
     dlBtn.removeAttribute('href');
@@ -1473,11 +1689,11 @@ function deliverPdf(entry, preferShare){
   if (preferShare && file && navigator.canShare && navigator.canShare({files:[file]})){
     navigator.share({files:[file], title:entry.name}).then(function(){
       hideExportSheet();
-      toast('已打开分享，可存到「文件」或发给别人');
+      toast(t('shareOpened'));
     }).catch(function(err){
-      if (err && err.name === 'AbortError'){ toast('已取消分享'); return; }
+      if (err && err.name === 'AbortError'){ toast(t('shareCancelled')); return; }
       showExportSheet('ready', entry);
-      toast('分享没成功，用下面按钮打开或下载', 4500);
+      toast(t('shareFailed'), 4500);
     });
     return;
   }
@@ -1485,10 +1701,10 @@ function deliverPdf(entry, preferShare){
     var win = window.open(entry.url, '_blank');
     if (win){
       hideExportSheet();
-      toast('PDF 已打开，点分享图标可保存到「文件」', 4500);
+      toast(t('pdfOpened'), 4500);
     } else {
       showExportSheet('ready', entry);
-      toast('浏览器拦住了新窗口，用下面按钮保存', 4500);
+      toast(t('popupBlocked'), 4500);
     }
     return;
   }
@@ -1498,7 +1714,7 @@ function deliverPdf(entry, preferShare){
   a.click();
   a.remove();
   hideExportSheet();
-  toast('PDF 已生成，开始下载（共 ' + pages.length + ' 页）');
+  toast(t('pdfDownloading', {n: pages.length}));
 }
 function exportPdf(preferShare){
   if (!pages.length) return;
@@ -1510,14 +1726,14 @@ function exportPdf(preferShare){
   showExportSheet('building');
   exporting = true;
   ensurePdf(function(done, total){
-    $('exportStatus').textContent = '正在生成 PDF… ' + done + ' / ' + total;
+    $('exportStatus').textContent = t('pdfGeneratingProgress', {done: done, total: total});
   }).then(function(entry){
     exporting = false;
     showExportSheet('ready', entry);
   }).catch(function(err){
     exporting = false;
     showExportSheet('error', null, err && err.message);
-    toast('PDF 生成失败：' + (err && err.message || '未知错误'), 5000);
+    toast(t('pdfGenFailed', {msg: (err && err.message || t('unknownError'))}), 5000);
   });
 }
 
@@ -1547,17 +1763,17 @@ function runOcr(){
   $('ocrBtn').disabled = true;
   var status = $('ocrStatus');
   status.className = 'ocr-status';
-  status.textContent = '正在加载识别引擎（首次需联网下载）…';
+  status.textContent = t('ocrLoadingEngine');
   loadTesseract().then(function(Tesseract){
     var canvas = renderPageCanvas(page, 1800);
     if (!canvas) throw new Error('render');
-    status.textContent = '正在识别…';
+    status.textContent = t('ocrRecognizing');
     return Tesseract.recognize(canvas.toDataURL('image/png'), 'chi_sim+eng', {
       logger: function(m){
         if (m.status === 'recognizing text' && typeof m.progress === 'number'){
-          status.textContent = '正在识别… ' + Math.round(m.progress*100) + '%';
+          status.textContent = t('ocrRecognizingPct', {n: Math.round(m.progress*100)});
         } else if (m.status && m.status.indexOf('loading') === 0){
-          status.textContent = '正在加载语言包…';
+          status.textContent = t('ocrLoadingLang');
         }
       }
     });
@@ -1568,11 +1784,11 @@ function runOcr(){
     box.value = text;
     $('ocrCopyBtn').disabled = !text;
     status.textContent = text
-      ? '识别完成，共 ' + text.length + ' 字。检查一遍再复制，识别难免有错字。'
-      : '没识别出文字。试试把边框调紧一点、换黑白文档滤镜再识别。';
+      ? t('ocrDone', {n: text.length})
+      : t('ocrEmpty');
   }).catch(function(){
     status.className = 'ocr-status err';
-    status.textContent = '识别没成功：多半是网络问题（引擎和语言包要联网下载）。连上网再点一次；离线时扫描和导出 PDF 不受影响。';
+    status.textContent = t('ocrFailed');
   }).then(function(){
     ocrBusy = false;
     $('ocrBtn').disabled = false;
@@ -1595,8 +1811,8 @@ $('exportShareBtn').addEventListener('click', function(){
 $('exportOpenBtn').addEventListener('click', function(){
   if (!pdfCache) return;
   var win = window.open(pdfCache.url, '_blank');
-  if (win){ hideExportSheet(); toast('PDF 已打开，点分享图标可保存到「文件」', 4500); }
-  else toast('浏览器拦住了新窗口，试试「分享 / 保存」', 4500);
+  if (win){ hideExportSheet(); toast(t('pdfOpened'), 4500); }
+  else toast(t('popupBlockedShare'), 4500);
 });
 $('exportCloseBtn').addEventListener('click', hideExportSheet);
 $('exportSheet').addEventListener('click', function(e){
@@ -1605,7 +1821,7 @@ $('exportSheet').addEventListener('click', function(e){
 $('ocrBtn').addEventListener('click', runOcr);
 $('ocrCopyBtn').addEventListener('click', function(){
   var box = $('ocrText');
-  function done(){ toast('文字已复制'); }
+  function done(){ toast(t('copied')); }
   if (navigator.clipboard && navigator.clipboard.writeText){
     navigator.clipboard.writeText(box.value).then(done, function(){
       box.select(); document.execCommand('copy'); done();
@@ -1623,9 +1839,9 @@ $('autoBtn').addEventListener('click', function(){
     page.corners = found;
     delete thumbCache[page.id];
     saveAll(); renderEditor(page); renderResult(page); renderPages();
-    toast('已自动框选，不准的话拖圆点微调');
+    toast(t('autoOk'));
   } else {
-    toast('没找到清晰的纸张边缘，请手动拖四个圆点对准纸角', 4500);
+    toast(t('autoFail'), 4500);
   }
 });
 $('rotateBtn').addEventListener('click', function(){
