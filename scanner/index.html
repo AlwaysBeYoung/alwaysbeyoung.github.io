@@ -2208,17 +2208,123 @@ function detectQuadFast(grayIn, W, H){
     }
     if (pts.length < 4) return;
     var found = bestQuadFromHull(convexHull(pts), gray, mag, W, H, comp.cells.length);
-    if (found && (!best || found.score > best.score)) best = found;
+    if (found && (!best || found.score > best.score))
+      best = {quad:found.quad, score:found.score, kind:bright ? 'bright' : 'dark'};
   });
   if (!best || best.score < 0.38) return null;
-  var ordered = orderQuad(best.quad);
+  /* snap edges to the strongest gradient: cheap accuracy win over the raw hull quad */
+  var ordered = orderQuad(refineQuad(orderQuad(best.quad), mag, W, H));
   return {
     corners: ordered.map(function(pt){
       return {x:Math.max(.005,Math.min(.995,pt.x/W)), y:Math.max(.005,Math.min(.995,pt.y/H))};
     }),
-    confidence: best.score
+    confidence: best.score,
+    kind: best.kind
   };
 }
+
+/*TRACKER-BEGIN*/
+/* Temporal quad tracker: alpha-beta smoothing per corner, outlier gating
+   with two-frame confirmation, candidate hysteresis and a stability lock,
+   so the live outline neither jitters nor hops between candidates. */
+function quadMeanDist(a, b){
+  var sum = 0;
+  for (var i=0;i<4;i++) sum += Math.hypot(a[i].x-b[i].x, a[i].y-b[i].y);
+  return sum/4;
+}
+function cloneCorners(c){ return c.map(function(pt){ return {x:pt.x, y:pt.y}; }); }
+function newQuadTracker(){
+  return {pos:null, vel:null, conf:0, kind:null, pending:null, pendingHits:0,
+          stableFrames:0, locked:false, unlockHits:0, misses:0, alpha:0};
+}
+function trackerReset(tr, found){
+  tr.pos = cloneCorners(found.corners);
+  tr.vel = found.corners.map(function(){ return {x:0, y:0}; });
+  tr.conf = found.confidence; tr.kind = found.kind || null;
+  tr.pending = null; tr.pendingHits = 0;
+  tr.stableFrames = 0; tr.locked = false; tr.unlockHits = 0;
+  tr.misses = 0; tr.alpha = 1;
+}
+function updateQuadTracker(tr, found){
+  if (!found || !found.corners){
+    tr.misses++;
+    tr.pending = null; tr.pendingHits = 0;
+    if (tr.pos && tr.misses <= 3){
+      /* fade out instead of vanishing or jumping */
+      tr.alpha = Math.max(0, 1 - tr.misses*0.3);
+      return {corners:cloneCorners(tr.pos), confidence:tr.conf,
+              locked:tr.locked, alpha:tr.alpha, visible:tr.alpha > 0};
+    }
+    tr.pos = null; tr.vel = null; tr.locked = false; tr.stableFrames = 0; tr.alpha = 0;
+    return {corners:null, confidence:0, locked:false, alpha:0, visible:false};
+  }
+  tr.misses = 0; tr.alpha = 1;
+  if (!tr.pos){ trackerReset(tr, found); }
+  else {
+    var dev = quadMeanDist(found.corners, tr.pos);
+    var kindSwitch = tr.kind && found.kind && found.kind !== tr.kind;
+    /* Hysteresis: a far-away or different-kind candidate must either score
+       clearly better or repeat next frame before the outline moves to it.
+       A single-frame wild value is discarded outright. */
+    var farJump = dev > 0.085 || (kindSwitch && dev > 0.04);
+    if (farJump && found.confidence < tr.conf + 0.14){
+      if (tr.pending && quadMeanDist(found.corners, tr.pending.corners) < 0.03){
+        tr.pendingHits++;
+        if (tr.pendingHits >= 2) trackerReset(tr, found);
+      } else {
+        tr.pending = {corners:cloneCorners(found.corners),
+                      confidence:found.confidence, kind:found.kind || null};
+        tr.pendingHits = 1;
+      }
+      if (tr.pendingHits < 2 && tr.pos)
+        return {corners:cloneCorners(tr.pos), confidence:tr.conf,
+                locked:tr.locked, alpha:1, visible:true};
+    } else {
+      tr.pending = null; tr.pendingHits = 0;
+      if (tr.locked){
+        if (dev > 0.03){
+          tr.unlockHits++;
+          if (tr.unlockHits >= 2){ tr.locked = false; tr.stableFrames = 0; tr.unlockHits = 0; }
+        } else tr.unlockHits = 0;
+      }
+      if (!tr.locked){
+        /* alpha-beta filter: predict with velocity, correct with a gain
+           that shrinks when the measurement disagrees a lot */
+        var gain = dev < 0.012 ? 0.38 : (dev < 0.04 ? 0.5 : 0.3);
+        if (found.confidence >= 0.62) gain = Math.min(0.6, gain + 0.08);
+        for (var i=0;i<4;i++){
+          var px = tr.pos[i].x + tr.vel[i].x, py = tr.pos[i].y + tr.vel[i].y;
+          var rx = found.corners[i].x - px, ry = found.corners[i].y - py;
+          tr.pos[i] = {x:px + gain*rx, y:py + gain*ry};
+          tr.vel[i] = {x:tr.vel[i].x*0.55 + gain*0.35*rx,
+                       y:tr.vel[i].y*0.55 + gain*0.35*ry};
+        }
+        tr.conf = tr.conf*0.6 + found.confidence*0.4;
+        if (!kindSwitch) tr.kind = found.kind || tr.kind;
+        if (dev < 0.012 && found.confidence >= 0.58){
+          tr.stableFrames++;
+          if (tr.stableFrames >= 3){
+            tr.locked = true;
+            tr.vel = tr.vel.map(function(){ return {x:0, y:0}; });
+          }
+        } else tr.stableFrames = 0;
+      } else {
+        /* locked: creep very slowly toward consistent measurements so the
+           frozen frame still refines instead of staying slightly off */
+        if (dev < 0.03){
+          for (var j=0;j<4;j++){
+            tr.pos[j].x += (found.corners[j].x - tr.pos[j].x) * 0.06;
+            tr.pos[j].y += (found.corners[j].y - tr.pos[j].y) * 0.06;
+          }
+        }
+        tr.conf = Math.max(tr.conf, found.confidence);
+      }
+    }
+  }
+  return {corners:cloneCorners(tr.pos), confidence:tr.conf,
+          locked:tr.locked, alpha:1, visible:true};
+}
+/*TRACKER-END*/
 
 /* ================= guided camera ================= */
 var cameraStream = null;
@@ -2229,6 +2335,9 @@ var cameraDetectCanvas = null;
 var cameraDetectMs = 0;      /* EMA of detection cost */
 var cameraSlowMode = false;
 var cameraDisplayQuad = null; /* interpolated corners actually drawn */
+var cameraTracker = newQuadTracker();
+var cameraQuadAlpha = 0;
+var cameraLocked = false;
 var cameraAnimId = null;
 function stopCamera(){
   clearTimeout(cameraDetectTimer);
@@ -2243,6 +2352,7 @@ function stopCamera(){
   $('cameraOverlay').classList.add('hidden');
   cameraHintKey = 'cameraHint';
   cameraLastQuad = null;
+  cameraTracker = newQuadTracker(); cameraQuadAlpha = 0; cameraLocked = false;
   drawCameraQuad(null, 0);
 }
 function startCamera(fromNew){
@@ -2263,6 +2373,8 @@ function startCamera(fromNew){
     $('cameraOverlay').classList.remove('hidden');
     cameraHintKey = 'cameraHint';
     cameraLastQuad = null;
+    cameraTracker = newQuadTracker(); cameraQuadAlpha = 0; cameraLocked = false;
+    cameraDisplayQuad = null;
     $('cameraHint').textContent = t('cameraHint');
     var playP = video.play();
     if (playP && playP.catch) playP.catch(function(){});
@@ -2281,7 +2393,7 @@ function coverMap(pt, vw, vh, sw, sh){
   var dw = vw * scale, dh = vh * scale;
   return {x: (sw - dw) / 2 + pt.x * dw, y: (sh - dh) / 2 + pt.y * dh};
 }
-function drawCameraQuad(corners, confidence){
+function drawCameraQuad(corners, confidence, alpha, locked){
   var canvas = $('cameraQuad'), video = $('cameraVideo');
   if (!canvas) return;
   var stage = canvas.parentElement;
@@ -2293,11 +2405,12 @@ function drawCameraQuad(corners, confidence){
   var ctx = canvas.getContext('2d');
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.clearRect(0,0,sw,sh);
-  if (!corners || !video.videoWidth) return;
+  if (!corners || !video.videoWidth || alpha === 0) return;
+  ctx.globalAlpha = (alpha == null ? 1 : alpha);
   var pts = corners.map(function(c){
     return coverMap(c, video.videoWidth, video.videoHeight, sw, sh);
   });
-  var good = confidence >= 0.62;
+  var good = locked || confidence >= 0.62;
   var color = good ? '#3ecf8e' : '#ffd34d';
   ctx.beginPath();
   pts.forEach(function(pt,i){ if (i===0) ctx.moveTo(pt.x,pt.y); else ctx.lineTo(pt.x,pt.y); });
@@ -2311,6 +2424,7 @@ function drawCameraQuad(corners, confidence){
     ctx.fillStyle = '#fff'; ctx.fill();
     ctx.lineWidth = 3; ctx.strokeStyle = color; ctx.stroke();
   });
+  ctx.globalAlpha = 1;
 }
 function scheduleCameraDetect(){
   if (!cameraStream || cameraSlowMode) return;
@@ -2322,12 +2436,13 @@ function scheduleCameraDetect(){
     if (cameraDetectMs > 260){
       cameraSlowMode = true;
       cameraLastQuad = null; cameraDisplayQuad = null;
+      cameraTracker = newQuadTracker(); cameraLocked = false; cameraQuadAlpha = 0;
       drawCameraQuad(null, 0);
       cameraHintKey = 'cameraSlow';
       $('cameraHint').textContent = t('cameraSlow');
       return;
     }
-    var wait = cameraDetectMs > 110 ? 1000 : 500;
+    var wait = cameraLocked ? 1000 : (cameraDetectMs > 110 ? 900 : 450);
     cameraDetectTimer = setTimeout(scheduleCameraDetect, wait);
   };
   if (window.requestIdleCallback) requestIdleCallback(run, {timeout: 700});
@@ -2340,19 +2455,20 @@ function animateCameraQuad(){
   if (!cameraDisplayQuad) cameraDisplayQuad = target.map(function(c){ return {x:c.x,y:c.y}; });
   var moved = 0;
   cameraDisplayQuad = cameraDisplayQuad.map(function(c,k){
-    var nx = c.x + (target[k].x - c.x) * 0.35;
-    var ny = c.y + (target[k].y - c.y) * 0.35;
+    var nx = c.x + (target[k].x - c.x) * 0.22;
+    var ny = c.y + (target[k].y - c.y) * 0.22;
     moved = Math.max(moved, Math.abs(nx-c.x), Math.abs(ny-c.y));
     return {x:nx, y:ny};
   });
-  drawCameraQuad(cameraDisplayQuad, cameraLastQuad.confidence);
-  if (moved > 0.0008) cameraAnimId = requestAnimationFrame(animateCameraQuad);
+  drawCameraQuad(cameraDisplayQuad, cameraLastQuad.confidence,
+                 cameraQuadAlpha, cameraLocked);
+  if (moved > 0.0006) cameraAnimId = requestAnimationFrame(animateCameraQuad);
 }
 function checkCameraAlignment(){
   var video = $('cameraVideo');
   if (!cameraStream || video.readyState < 2 || !video.videoWidth) return;
   try {
-    var W = 160, H = Math.max(60, Math.round(160 * video.videoHeight / video.videoWidth));
+    var W = 224, H = Math.max(60, Math.round(224 * video.videoHeight / video.videoWidth));
     if (!cameraDetectCanvas) cameraDetectCanvas = document.createElement('canvas');
     var c = cameraDetectCanvas;
     c.width = W; c.height = H;
@@ -2363,10 +2479,16 @@ function checkCameraAlignment(){
     for (var i=0;i<W*H;i++)
       gray[i] = 0.299*d[i*4] + 0.587*d[i*4+1] + 0.114*d[i*4+2];
     var found = detectQuadFast(gray, W, H);
-    if (found && found.corners){
-      cameraLastQuad = {corners:found.corners, confidence:found.confidence, at:Date.now()};
+    var tracked = updateQuadTracker(cameraTracker, found);
+    cameraLocked = tracked.locked;
+    cameraQuadAlpha = tracked.alpha;
+    if (tracked.visible && tracked.corners){
+      cameraLastQuad = {corners:tracked.corners, confidence:tracked.confidence, at:Date.now()};
       if (!cameraAnimId) cameraAnimId = requestAnimationFrame(animateCameraQuad);
-      cameraHintKey = found.confidence >= 0.62 ? 'cameraAligned' : 'cameraFound';
+      else drawCameraQuad(cameraDisplayQuad || tracked.corners,
+                          tracked.confidence, tracked.alpha, tracked.locked);
+      cameraHintKey = (tracked.locked || tracked.confidence >= 0.62)
+        ? 'cameraAligned' : 'cameraFound';
     } else {
       cameraLastQuad = null; cameraDisplayQuad = null;
       drawCameraQuad(null, 0);
